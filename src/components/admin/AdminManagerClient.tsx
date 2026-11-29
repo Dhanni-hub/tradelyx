@@ -27,7 +27,7 @@ export function AdminManagerClient({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [selected, setSelected] = useState<string[]>(["SIGNALS_READ"]);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   function togglePerm(code: string) {
@@ -53,13 +53,13 @@ export function AdminManagerClient({
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setMsg(data.error ?? "Failed to create administrator.");
+        setMsg({ type: "error", message: data.error ?? "Failed to create administrator." });
         return;
       }
       setName("");
       setEmail("");
       setPassword("");
-      setMsg("Delegated administrator created.");
+      setMsg({ type: "success", message: "Delegated administrator created." });
       router.refresh();
     } finally {
       setSaving(false);
@@ -123,7 +123,7 @@ export function AdminManagerClient({
             </div>
           </div>
 
-          {msg && <p className="text-xs text-[#4A9EFF]">{msg}</p>}
+          {msg && <p role={msg.type === "error" ? "alert" : "status"} className={`status-${msg.type}`}>{msg.message}</p>}
 
           <GlassButton type="submit" variant="primary" loading={saving}>
             Create Delegated Admin

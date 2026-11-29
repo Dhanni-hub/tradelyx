@@ -16,7 +16,7 @@ export function NotificationComposer() {
   const [body, setBody] = useState("");
   const [targetTier, setTargetTier] = useState<"ALL" | "FREE" | "PRO">("ALL");
   const [sending, setSending] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -33,12 +33,12 @@ export function NotificationComposer() {
         error?: string;
       };
       if (!res.ok) {
-        setStatus(data.error ?? "Failed to send notification.");
+        setStatus({ type: "error", message: data.error ?? "Failed to send notification." });
         return;
       }
       setTitle("");
       setBody("");
-      setStatus(`Sent to ${data.recipientCount ?? 0} members.`);
+      setStatus({ type: "success", message: `Notification sent to ${data.recipientCount ?? 0} members.` });
       router.refresh();
     } finally {
       setSending(false);
@@ -74,7 +74,7 @@ export function NotificationComposer() {
           onChange={(e) => setBody(e.target.value)}
           required
         />
-        {status && <p className="text-xs text-[#4A9EFF]">{status}</p>}
+        {status && <p role={status.type === "error" ? "alert" : "status"} className={`status-${status.type}`}>{status.message}</p>}
         <GlassButton type="submit" variant="primary" loading={sending}>
           Send Broadcast
         </GlassButton>

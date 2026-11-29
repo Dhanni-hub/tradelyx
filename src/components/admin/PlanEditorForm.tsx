@@ -31,7 +31,7 @@ export function PlanEditorForm({ initial }: PlanEditorFormProps) {
   const [benefitsText, setBenefitsText] = useState(initial.benefitsText);
   const [isPublished, setIsPublished] = useState(initial.isPublished);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -61,10 +61,10 @@ export function PlanEditorForm({ initial }: PlanEditorFormProps) {
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setStatus(data.error ?? "Failed to update plan.");
+        setStatus({ type: "error", message: data.error ?? "Failed to update plan." });
         return;
       }
-      setStatus("New Pro plan version saved.");
+      setStatus({ type: "success", message: "New Pro plan version saved." });
       router.refresh();
     } finally {
       setSaving(false);
@@ -134,7 +134,7 @@ export function PlanEditorForm({ initial }: PlanEditorFormProps) {
             />
             Plan available for purchase
           </label>
-          {status && <p className="text-xs text-[#4A9EFF]">{status}</p>}
+          {status && <p role={status.type === "error" ? "alert" : "status"} className={`status-${status.type}`}>{status.message}</p>}
           <GlassButton type="submit" variant="gold" loading={saving}>
             Save New Plan Version
           </GlassButton>

@@ -11,7 +11,7 @@ export function GrantComplimentaryForm() {
   const [email, setEmail] = useState("");
   const [durationDays, setDurationDays] = useState("30");
   const [reason, setReason] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleGrant(e: React.FormEvent) {
@@ -30,12 +30,12 @@ export function GrantComplimentaryForm() {
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setMsg(data.error ?? "Failed to grant subscription.");
+        setMsg({ type: "error", message: data.error ?? "Failed to grant subscription." });
         return;
       }
       setEmail("");
       setReason("");
-      setMsg("Complimentary Pro access granted.");
+      setMsg({ type: "success", message: "Complimentary Pro access granted." });
       router.refresh();
     } finally {
       setLoading(false);
@@ -74,7 +74,7 @@ export function GrantComplimentaryForm() {
           Grant Pro
         </GlassButton>
       </form>
-      {msg && <p className="text-xs text-[#4A9EFF] mt-2">{msg}</p>}
+      {msg && <p role={msg.type === "error" ? "alert" : "status"} className={`status-${msg.type} mt-3`}>{msg.message}</p>}
     </GlassCard>
   );
 }

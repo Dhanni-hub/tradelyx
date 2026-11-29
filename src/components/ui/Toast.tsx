@@ -52,18 +52,11 @@ export function useToast() {
   return ctx;
 }
 
-const toastIcons: Record<ToastType, string> = {
-  success: "✓",
-  error: "✕",
-  warning: "⚠",
-  info: "ℹ",
-};
-
 const toastColors: Record<ToastType, string> = {
-  success: "border-l-[#16A36A] text-[#16A36A]",
-  error: "border-l-[#DC6868] text-[#DC6868]",
-  warning: "border-l-[#E3A93B] text-[#E3A93B]",
-  info: "border-l-[#4A9EFF] text-[#4A9EFF]",
+  success: "border-emerald-400/50 bg-[#0D1A15] text-emerald-300",
+  error: "border-rose-400/55 bg-[#1B1011] text-rose-300",
+  warning: "border-amber-300/55 bg-[#1B1710] text-amber-200",
+  info: "border-[#78A69B]/50 bg-[#111816] text-[#9BC5B7]",
 };
 
 function ToastContainer({
@@ -77,7 +70,7 @@ function ToastContainer({
 
   return (
     <div
-      className="fixed bottom-6 right-6 z-50 flex flex-col gap-3 max-w-sm w-full"
+      className="fixed inset-x-3 bottom-24 z-50 flex w-auto flex-col gap-3 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-full sm:max-w-sm"
       role="region"
       aria-label="Notifications"
       aria-live="polite"
@@ -85,14 +78,14 @@ function ToastContainer({
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`glass-l2 rounded-xl p-4 border-l-4 ${toastColors[t.type]} flex items-start gap-3 shadow-2xl`}
+          className={`toast-enter rounded-xl border p-4 ${toastColors[t.type]} flex items-start gap-3 shadow-2xl`}
           role="alert"
         >
-          <span className="text-base font-bold shrink-0 mt-0.5">
-            {toastIcons[t.type]}
+          <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-current text-sm font-bold" aria-hidden="true">
+            {t.type === "success" ? "✓" : t.type === "error" ? "!" : t.type === "warning" ? "!" : "i"}
           </span>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-[#F4F6FA]">{t.title}</p>
+            <p className="text-sm font-bold text-[#F5F3EE]">{t.title}</p>
             {t.message && (
               <p className="text-xs text-[#AAB6C7] mt-0.5">{t.message}</p>
             )}
