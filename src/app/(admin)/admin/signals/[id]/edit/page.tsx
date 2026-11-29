@@ -1,0 +1,80 @@
+import React from "react";
+import { notFound } from "next/navigation";
+import { requireAdmin } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/client";
+import { SignalForm } from "@/components/admin/SignalForm";
+
+export default async function EditSignalPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await requireAdmin();
+  const { id } = await params;
+
+  const [signal, markets, instruments] = await Promise.all([
+    prisma.signal.findUnique({
+      where: { id },
+      include: { targets: { orderBy: { level: "asc" } } },
+    }),
+    prisma.market.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, code: true, name: true },
+    }),
+    prisma.instrument.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+      include: { market: { select: { code: true } } },
+    }),
+  ]);
+
+  if (!signal) notFound();
+
+  const tp1 = signal.targets.find((t) => t.level === 1)?.price.toString() ?? "";
+  const tp2 = signal.targets.find((t) => t.level === 2)?.price.toString() ?? "";
+  const tp3 = signal.targets.find((t) => t.level === 3)?.price.toString() ?? "";
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#F4F6FA]">
+          Edit Signal
+        </h1>
+        <p className="text-sm text-[#AAB6C7] mt-1">
+          Saving creates an immutable revision snapshot and updates the setup chart.
+        </p>
+      </div>
+
+      <SignalForm
+        mode="edit"
+        signalId={signal.id}
+        markets={markets}
+        instruments={instruments.map((i) => ({
+          id: i.id,
+          symbol: i.symbol,
+          name: i.name,
+          pipDecimal: i.pipDecimal,
+          marketId: i.marketId,
+          marketCode: i.market.code,
+        }))}
+        initial={{
+          marketId: signal.marketId,
+          instrumentId: signal.instrumentId,
+          direction: signal.direction,
+          accessTier: signal.accessTier,
+          entryType: signal.entryType,
+          entryPrice: signal.entryPrice.toString(),
+          entryPriceHigh: signal.entryPriceHigh?.toString() ?? "",
+          stopLoss: signal.stopLoss.toString(),
+          tp1,
+          tp2,
+          tp3,
+          timeframe: signal.timeframe,
+          analysis: signal.analysis ?? "",
+          overrideReason: signal.overrideReason ?? "",
+        }}
+      />
+    </div>
+  );
+}

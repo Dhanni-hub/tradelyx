@@ -1,0 +1,190 @@
+// Tradelyx — Signal queries (server-side, entitlement-aware)
+
+import { prisma } from "@/lib/db/client";
+import { getAccessibleTiers, stripProSignalPayload } from "@/lib/auth/entitlement";
+import type { SignalSummary } from "@/types";
+
+interface GetSignalsOptions {
+  userId: string | null;
+  market?: string;
+  status?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * Fetch published signals for a user.
+ * Pro signals are stripped of all protected fields (entry, SL, targets, analysis, chart)
+ * when the user does not have active Pro entitlement.
+ */
+export async function getSignalsForUser(options: GetSignalsOptions) {
+  const { userId, market, status = "ACTIVE", limit = 20, offset = 0 } = options;
+  const accessibleTiers = await getAccessibleTiers(userId);
+
+  const signals = await prisma.signal.findMany({
+    where: {
+      status: status as "ACTIVE" | "COMPLETED" | "CANCELLED",
+      ...(market
+        ? { market: { code: market as "FOREX" | "CRYPTO" | "STOCKS" } }
+        : {}),
+    },
+    include: {
+      market: { select: { code: true, name: true } },
+      instrument: { select: { symbol: true, name: true, pipDecimal: true } },
+      targets: { orderBy: { level: "asc" } },
+    },
+    orderBy: { publishedAt: "desc" },
+    take: limit,
+    skip: offset,
+  });
+
+  return signals.map((signal) => {
+    const isProLocked =
+      signal.accessTier === "PRO" && !accessibleTiers.includes("PRO");
+
+    if (isProLocked) {
+      return {
+        ...stripProSignalPayload({
+          id: signal.id,
+          market: signal.market.code,
+          instrument: signal.instrument.symbol,
+          instrumentName: signal.instrument.name,
+          direction: signal.direction,
+          accessTier: signal.accessTier,
+          entryType: signal.entryType,
+          entryPrice: signal.entryPrice.toString(),
+          entryPriceHigh: signal.entryPriceHigh?.toString() ?? null,
+          stopLoss: signal.stopLoss.toString(),
+          timeframe: signal.timeframe,
+          status: signal.status,
+          outcome: signal.outcome,
+          publishedAt: signal.publishedAt,
+          updatedAt: signal.updatedAt,
+          targets: [],
+          analysis: null,
+        }),
+        isLocked: true as const,
+      };
+    }
+
+    return {
+      id: signal.id,
+      market: signal.market.code,
+      instrument: signal.instrument.symbol,
+      instrumentName: signal.instrument.name,
+      direction: signal.direction,
+      accessTier: signal.accessTier,
+      entryType: signal.entryType,
+      entryPrice: signal.entryPrice.toString(),
+      entryPriceHigh: signal.entryPriceHigh?.toString() ?? null,
+      stopLoss: signal.stopLoss.toString(),
+      timeframe: signal.timeframe,
+      status: signal.status,
+      outcome: signal.outcome,
+      publishedAt: signal.publishedAt,
+      updatedAt: signal.updatedAt,
+      targets: signal.targets.map((t) => ({
+        level: t.level,
+        price: t.price.toString(),
+        hit: t.hit,
+        hitAt: t.hitAt,
+      })),
+      isLocked: false as const,
+    } satisfies SignalSummary & { isLocked: false };
+  });
+}
+
+/** Get a single signal detail — enforces entitlement, strips Pro payload if not entitled */
+export async function getSignalDetail(signalId: string, userId: string | null) {
+  const accessibleTiers = await getAccessibleTiers(userId);
+
+  const signal = await prisma.signal.findUnique({
+    where: { id: signalId, status: { not: "DRAFT" } },
+    include: {
+      market: { select: { code: true, name: true } },
+      instrument: { select: { symbol: true, name: true, pipDecimal: true } },
+      targets: { orderBy: { level: "asc" } },
+      chartSnapshots: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { svgData: true },
+      },
+      revisions: {
+        orderBy: { revisionNum: "desc" },
+        select: {
+          id: true,
+          revisionNum: true,
+          changeNote: true,
+          createdAt: true,
+        },
+      },
+    },
+  });
+
+  if (!signal) return null;
+
+  const isProLocked =
+    signal.accessTier === "PRO" && !accessibleTiers.includes("PRO");
+
+  if (isProLocked) {
+    return {
+      id: signal.id,
+      market: signal.market.code,
+      instrument: signal.instrument.symbol,
+      instrumentName: signal.instrument.name,
+      direction: signal.direction,
+      accessTier: signal.accessTier,
+      entryType: signal.entryType,
+      timeframe: signal.timeframe,
+      status: signal.status,
+      outcome: signal.outcome,
+      publishedAt: signal.publishedAt,
+      updatedAt: signal.updatedAt,
+      isLocked: true as const,
+      // Protected fields strictly omitted/null:
+      entryPrice: null,
+      entryPriceHigh: null,
+      stopLoss: null,
+      targets: [],
+      analysis: null,
+      latestChartSvg: null,
+      revisions: [],
+      pipDecimal: signal.instrument.pipDecimal,
+      cancelReason: null,
+      completedAt: null,
+      cancelledAt: null,
+    };
+  }
+
+  return {
+    id: signal.id,
+    market: signal.market.code,
+    instrument: signal.instrument.symbol,
+    instrumentName: signal.instrument.name,
+    direction: signal.direction,
+    accessTier: signal.accessTier,
+    entryType: signal.entryType,
+    entryPrice: signal.entryPrice.toString(),
+    entryPriceHigh: signal.entryPriceHigh?.toString() ?? null,
+    stopLoss: signal.stopLoss.toString(),
+    timeframe: signal.timeframe,
+    analysis: signal.analysis,
+    status: signal.status,
+    outcome: signal.outcome,
+    publishedAt: signal.publishedAt,
+    updatedAt: signal.updatedAt,
+    completedAt: signal.completedAt,
+    cancelledAt: signal.cancelledAt,
+    cancelReason: signal.cancelReason,
+    pipDecimal: signal.instrument.pipDecimal,
+    targets: signal.targets.map((t) => ({
+      level: t.level,
+      price: t.price.toString(),
+      hit: t.hit,
+      hitAt: t.hitAt,
+    })),
+    latestChartSvg: signal.chartSnapshots[0]?.svgData ?? null,
+    revisions: signal.revisions,
+    isLocked: false as const,
+  };
+}

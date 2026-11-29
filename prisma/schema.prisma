@@ -1,0 +1,418 @@
+// Tradelyx — Prisma Schema
+// All monetary values stored in kobo (integer). Never binary float for prices.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  MEMBER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum AccessTier {
+  FREE
+  PRO
+}
+
+enum MarketCode {
+  FOREX
+  CRYPTO
+  STOCKS
+}
+
+enum Direction {
+  BUY
+  SELL
+}
+
+enum EntryType {
+  MARKET
+  LIMIT
+}
+
+enum SignalStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum SignalOutcome {
+  TP1
+  TP2
+  TP3
+  STOP_LOSS
+  BREAKEVEN
+  MANUALLY_CLOSED
+  UNRESOLVED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+  REFUNDED
+  COMPLIMENTARY
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  ABANDONED
+  REVERSED
+  REFUNDED
+}
+
+// ─── Users & Auth ─────────────────────────────────────────────────────────────
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  emailNormalized   String    @unique // lowercase, trimmed
+  emailVerified     DateTime?
+  passwordHash      String?
+  name              String?
+  avatarUrl         String?
+  role              Role      @default(MEMBER)
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  lastLoginAt       DateTime?
+
+  sessions          Session[]
+  permissions       AdminPermission[]
+  subscriptions     Subscription[]
+  payments          Payment[]
+  notifications     NotificationDelivery[]
+  auditLogs         AuditLog[]            @relation("AuditActor")
+  passwordResets    PasswordReset[]
+
+  @@index([role])
+  @@index([emailNormalized])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  token        String   @unique
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  ipAddress    String?
+  userAgent    String?
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+}
+
+// ─── RBAC ─────────────────────────────────────────────────────────────────────
+
+model Permission {
+  id          String            @id @default(cuid())
+  code        String            @unique // e.g. SIGNALS_PUBLISH
+  description String
+  adminPerms  AdminPermission[]
+}
+
+model AdminPermission {
+  id           String     @id @default(cuid())
+  userId       String
+  permissionId String
+  grantedBy    String
+  grantedAt    DateTime   @default(now())
+  revokedAt    DateTime?
+
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@unique([userId, permissionId])
+  @@index([userId])
+}
+
+// ─── Markets & Instruments ────────────────────────────────────────────────────
+
+model Market {
+  id          String       @id @default(cuid())
+  code        MarketCode   @unique
+  name        String
+  description String?
+  isActive    Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  instruments Instrument[]
+  signals     Signal[]
+}
+
+model Instrument {
+  id          String   @id @default(cuid())
+  marketId    String
+  symbol      String   // e.g. EURUSD, BTC/USDT, AAPL
+  name        String   // e.g. Euro / US Dollar
+  pipDecimal  Int      @default(4) // decimal places for display
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+
+  market      Market   @relation(fields: [marketId], references: [id])
+  signals     Signal[]
+
+  @@unique([marketId, symbol])
+  @@index([marketId])
+}
+
+// ─── Signals ──────────────────────────────────────────────────────────────────
+
+model Signal {
+  id              String       @id @default(cuid())
+  marketId        String
+  instrumentId    String
+  direction       Direction
+  accessTier      AccessTier   @default(FREE)
+  entryType       EntryType
+  entryPrice      Decimal      @db.Decimal(20, 8)
+  entryPriceHigh  Decimal?     @db.Decimal(20, 8) // for LIMIT range
+  stopLoss        Decimal      @db.Decimal(20, 8)
+  timeframe       String       // e.g. "1H", "4H", "D1"
+  analysis        String?      @db.Text
+  status          SignalStatus @default(DRAFT)
+  outcome         SignalOutcome @default(UNRESOLVED)
+  overrideReason  String?      // for validation overrides
+  publishedAt     DateTime?
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+  cancelReason    String?
+  authorId        String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  market          Market       @relation(fields: [marketId], references: [id])
+  instrument      Instrument   @relation(fields: [instrumentId], references: [id])
+  targets         SignalTarget[]
+  revisions       SignalRevision[]
+  chartSnapshots  SignalChartSnapshot[]
+
+  @@index([status])
+  @@index([marketId])
+  @@index([accessTier])
+  @@index([publishedAt])
+}
+
+model SignalTarget {
+  id        String  @id @default(cuid())
+  signalId  String
+  level     Int     // 1 = TP1, 2 = TP2, 3 = TP3
+  price     Decimal @db.Decimal(20, 8)
+  hit       Boolean @default(false)
+  hitAt     DateTime?
+
+  signal    Signal  @relation(fields: [signalId], references: [id], onDelete: Cascade)
+
+  @@unique([signalId, level])
+  @@index([signalId])
+}
+
+model SignalRevision {
+  id          String   @id @default(cuid())
+  signalId    String
+  revisionNum Int
+  snapshot    Json     // full signal snapshot at this point
+  changeNote  String?
+  authorId    String
+  createdAt   DateTime @default(now())
+
+  signal      Signal   @relation(fields: [signalId], references: [id], onDelete: Cascade)
+
+  @@unique([signalId, revisionNum])
+  @@index([signalId])
+}
+
+model SignalChartSnapshot {
+  id         String   @id @default(cuid())
+  signalId   String
+  revisionId String?
+  svgData    String   @db.Text
+  pngPath    String?  // stored file path after export
+  createdAt  DateTime @default(now())
+
+  signal     Signal   @relation(fields: [signalId], references: [id], onDelete: Cascade)
+
+  @@index([signalId])
+}
+
+// ─── Plans & Subscriptions ────────────────────────────────────────────────────
+
+model Plan {
+  id           String        @id @default(cuid())
+  code         String        @unique // e.g. "PRO"
+  isActive     Boolean       @default(true)
+  currentVersion PlanVersion? @relation("CurrentVersion", fields: [currentVersionId], references: [id])
+  currentVersionId String?   @unique
+  versions     PlanVersion[] @relation("AllVersions")
+  subscriptions Subscription[]
+}
+
+model PlanVersion {
+  id              String    @id @default(cuid())
+  planId          String
+  displayName     String
+  description     String    @db.Text
+  priceKobo       Int       // price in kobo (₦1 = 100 kobo)
+  durationDays    Int
+  promoKobo       Int?      // promotional price in kobo
+  promoEndsAt     DateTime?
+  benefits        Json      // string[]
+  historyDays     Int       @default(30)
+  isPublished     Boolean   @default(true)
+  createdBy       String
+  createdAt       DateTime  @default(now())
+
+  plan            Plan      @relation("AllVersions", fields: [planId], references: [id])
+  currentForPlan  Plan?     @relation("CurrentVersion")
+  subscriptions   Subscription[]
+
+  @@index([planId])
+}
+
+model Subscription {
+  id              String             @id @default(cuid())
+  userId          String
+  planId          String
+  planVersionId   String             // snapshot of version at purchase
+  status          SubscriptionStatus @default(ACTIVE)
+  // snapshot of terms at purchase — never changed after creation
+  purchasePriceKobo Int
+  durationDays    Int
+  startedAt       DateTime
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  revokedBy       String?
+  revokeReason    String?
+  isComplimentary Boolean            @default(false)
+  compGrantedBy   String?
+  compReason      String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  user            User               @relation(fields: [userId], references: [id])
+  plan            Plan               @relation(fields: [planId], references: [id])
+  planVersion     PlanVersion        @relation(fields: [planVersionId], references: [id])
+  payments        Payment[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([expiresAt])
+  @@index([userId, status, expiresAt])
+}
+
+// ─── Payments ─────────────────────────────────────────────────────────────────
+
+model Payment {
+  id                String        @id @default(cuid())
+  userId            String
+  subscriptionId    String?
+  paystackReference String        @unique
+  amountKobo        Int           // snapshot of amount at initialization
+  currency          String        @default("NGN")
+  status            PaymentStatus @default(PENDING)
+  paystackData      Json?         // raw verified response snapshot
+  webhookProcessed  Boolean       @default(false) // idempotency flag
+  webhookProcessedAt DateTime?
+  paidAt            DateTime?
+  failedAt          DateTime?
+  abandonedAt       DateTime?
+  reversedAt        DateTime?
+  refundedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user              User          @relation(fields: [userId], references: [id])
+  subscription      Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@index([paystackReference])
+  @@index([webhookProcessed])
+}
+
+// ─── Notifications ────────────────────────────────────────────────────────────
+
+model Notification {
+  id          String    @id @default(cuid())
+  title       String
+  body        String    @db.Text
+  targetTier  AccessTier? // null = all users
+  signalId    String?
+  createdBy   String
+  createdAt   DateTime  @default(now())
+
+  deliveries  NotificationDelivery[]
+}
+
+model NotificationDelivery {
+  id             String       @id @default(cuid())
+  notificationId String
+  userId         String
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+  @@index([userId])
+  @@index([notificationId])
+}
+
+// ─── Audit Logs ───────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String   // e.g. SIGNAL_PUBLISHED, PLAN_PRICE_CHANGED
+  entityType String?  // e.g. Signal, Plan, User
+  entityId   String?
+  metadata   Json?    // before/after snapshots
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id])
+
+  @@index([actorId])
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// ─── Platform Settings ────────────────────────────────────────────────────────
+
+model PlatformSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String   @db.Text
+  description String?
+  updatedBy   String?
+  updatedAt   DateTime @updatedAt
+
+  @@index([key])
+}

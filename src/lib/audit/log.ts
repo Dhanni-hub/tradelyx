@@ -1,0 +1,64 @@
+// Tradelyx — Audit Log helpers
+// All privileged actions must be recorded here.
+
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db/client";
+
+export type AuditAction =
+  | "USER_REGISTERED"
+  | "USER_LOGIN"
+  | "USER_LOGOUT"
+  | "USER_EMAIL_VERIFIED"
+  | "USER_PASSWORD_RESET"
+  | "USER_DEACTIVATED"
+  | "USER_REACTIVATED"
+  | "SIGNAL_CREATED"
+  | "SIGNAL_UPDATED"
+  | "SIGNAL_PUBLISHED"
+  | "SIGNAL_COMPLETED"
+  | "SIGNAL_CANCELLED"
+  | "PLAN_PRICE_CHANGED"
+  | "PLAN_DURATION_CHANGED"
+  | "PLAN_VISIBILITY_CHANGED"
+  | "SUBSCRIPTION_GRANTED"
+  | "SUBSCRIPTION_REVOKED"
+  | "SUBSCRIPTION_EXPIRED"
+  | "PAYMENT_INITIALIZED"
+  | "PAYMENT_SUCCESS"
+  | "PAYMENT_FAILED"
+  | "PAYMENT_REFUNDED"
+  | "ADMIN_CREATED"
+  | "ADMIN_DEACTIVATED"
+  | "PERMISSION_GRANTED"
+  | "PERMISSION_REVOKED"
+  | "SETTING_CHANGED"
+  | "NOTIFICATION_SENT";
+
+interface AuditParams {
+  actorId?: string;
+  action: AuditAction;
+  entityType?: string;
+  entityId?: string;
+  metadata?: Record<string, unknown>;
+  ipAddress?: string;
+}
+
+export async function audit(params: AuditParams): Promise<void> {
+  try {
+    await prisma.auditLog.create({
+      data: {
+        actorId: params.actorId ?? null,
+        action: params.action,
+        entityType: params.entityType ?? null,
+        entityId: params.entityId ?? null,
+        metadata: params.metadata
+          ? (params.metadata as Prisma.InputJsonValue)
+          : undefined,
+        ipAddress: params.ipAddress ?? null,
+      },
+    });
+  } catch (err) {
+    // Audit failures must not break the main flow — but log to stderr
+    console.error("[audit] Failed to write audit log:", err);
+  }
+}
