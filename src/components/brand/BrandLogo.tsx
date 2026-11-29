@@ -31,8 +31,8 @@ export function BrandLogo({
           className={`${dotSizes[size]} rounded-full`}
           style={{
             background:
-              "conic-gradient(from 0deg, #4A9EFF, #7B6EF6, #22D3EE, #4A9EFF)",
-            boxShadow: "0 0 12px rgba(74,158,255,0.6)",
+              "conic-gradient(from 0deg, #78A69B, #D6B46A, #9BC5B7, #9A8068, #78A69B)",
+            boxShadow: "0 0 12px rgba(120,166,155,0.45)",
           }}
         />
       </span>

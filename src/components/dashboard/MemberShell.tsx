@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AccessBadge } from "@/components/ui/Badges";
+import { NavIcon, type NavIconName } from "@/components/ui/NavIcon";
 import type { SessionUser } from "@/types";
 
 interface MemberShellProps {
@@ -15,19 +16,19 @@ interface MemberShellProps {
 }
 
 const DESKTOP_NAV = [
-  { href: "/dashboard", label: "Overview", icon: "◈" },
-  { href: "/signals", label: "Signals", icon: "◎" },
-  { href: "/subscription", label: "Pro & Billing", icon: "★" },
-  { href: "/notifications", label: "Notifications", icon: "◉" },
-  { href: "/profile", label: "Profile", icon: "○" },
-  { href: "/settings", label: "Settings", icon: "⚙" },
+  { href: "/dashboard", label: "Overview", icon: "overview" },
+  { href: "/signals", label: "Signals", icon: "signals" },
+  { href: "/subscription", label: "Pro & Billing", icon: "plans" },
+  { href: "/notifications", label: "Notifications", icon: "notifications" },
+  { href: "/profile", label: "Profile", icon: "profile" },
+  { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
 const MOBILE_BOTTOM_NAV = [
-  { href: "/dashboard", label: "Home", icon: "◈" },
-  { href: "/signals", label: "Signals", icon: "◎" },
-  { href: "/subscription", label: "Pro", icon: "★" },
-  { href: "/profile", label: "Profile", icon: "○" },
+  { href: "/dashboard", label: "Home", icon: "home" },
+  { href: "/signals", label: "Signals", icon: "signals" },
+  { href: "/subscription", label: "Pro", icon: "plans" },
+  { href: "/profile", label: "Profile", icon: "profile" },
 ];
 
 export function MemberShell({
@@ -75,9 +76,7 @@ export function MemberShell({
                     }`}
                   >
                     <span className="flex items-center gap-3">
-                      <span className="text-base opacity-80" aria-hidden="true">
-                        {item.icon}
-                      </span>
+                      <NavIcon name={item.icon as NavIconName} className="size-[17px] opacity-75" />
                       {item.label}
                     </span>
                     {item.href === "/notifications" && unreadNotifications > 0 && (
@@ -94,7 +93,7 @@ export function MemberShell({
                   href="/admin"
                   className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#D6B46A] hover:bg-[rgba(214,180,106,0.1)] transition-colors mt-3 border border-[rgba(214,180,106,0.2)]"
                 >
-                  <span aria-hidden="true">◆</span>
+                  <NavIcon name="admins" className="size-[17px]" />
                   Admin Panel
                 </Link>
               )}
@@ -129,7 +128,7 @@ export function MemberShell({
               className="relative p-1.5 text-[#AAB6C7] hover:text-[#F4F6FA]"
               aria-label="Notifications"
             >
-              <span aria-hidden="true">◉</span>
+              <NavIcon name="notifications" className="size-[19px]" />
               {unreadNotifications > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#4A9EFF]" />
               )}
@@ -165,9 +164,7 @@ export function MemberShell({
                   : "text-[#AAB6C7] hover:text-[#F4F6FA]"
               }`}
             >
-              <span className="text-base leading-none" aria-hidden="true">
-                {item.icon}
-              </span>
+              <NavIcon name={item.icon as NavIconName} className="size-[18px]" />
               <span>{item.label}</span>
             </Link>
           );

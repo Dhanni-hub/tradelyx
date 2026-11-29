@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { hasProAccess } from "@/lib/auth/entitlement";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { AccessBadge } from "@/components/ui/Badges";
+import { ProfileActions } from "@/components/dashboard/ProfileActions";
 
 export default async function ProfilePage() {
   const user = await requireAuth();
@@ -44,13 +45,8 @@ export default async function ProfilePage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Link
-            href="/settings"
-            className="glass-btn glass-btn-secondary px-4 py-2 text-xs rounded-xl"
-          >
-            Account Settings
-          </Link>
+        <ProfileActions user={user} />
+        <div className="flex flex-wrap gap-3">
           <Link
             href="/subscription"
             className="glass-btn glass-btn-gold px-4 py-2 text-xs rounded-xl"
