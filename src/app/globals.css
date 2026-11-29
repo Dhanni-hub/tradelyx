@@ -15,8 +15,8 @@
 
   /* Spec-locked tokens */
   --color-background:   #07090B;
-  --color-surface:      #101315;
-  --color-elevated:     #171B1D;
+  --color-surface:      #0D0F11;
+  --color-elevated:     #141719;
   --color-gold:         #D6B46A;
   --color-positive:     #16A36A;
   --color-negative:     #DC6868;
@@ -32,13 +32,13 @@
   --accent-gold:        #D6B46A;
 
   /* Glass layers */
-  --glass-l1-bg:        rgba(255,255,255,0.025);
-  --glass-l2-bg:        rgba(17,20,21,0.94);
-  --glass-l3-bg:        rgba(255,255,255,0.055);
-  --glass-border:       rgba(255,255,255,0.065);
-  --glass-border-light: rgba(255,255,255,0.10);
-  --glass-shadow:       0 8px 28px rgba(0,0,0,0.34);
-  --glass-shadow-lg:    0 20px 52px rgba(0,0,0,0.48);
+  --glass-l1-bg:        rgba(255,255,255,0.018);
+  --glass-l2-bg:        rgba(255,255,255,0.038);
+  --glass-l3-bg:        rgba(255,255,255,0.065);
+  --glass-border:       rgba(226,232,236,0.075);
+  --glass-border-light: rgba(226,232,236,0.12);
+  --glass-shadow:       0 8px 28px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.035);
+  --glass-shadow-lg:    0 20px 52px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04);
 
   /* Glow */
   --glow-blue:          0 0 32px rgba(120,166,155,0.2);
@@ -104,8 +104,8 @@ body {
 /* L1 — Base glass surface */
 .glass-l1 {
   background: var(--glass-l1-bg);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(125%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
   border: 1px solid var(--glass-border);
   box-shadow: none;
 }
@@ -113,8 +113,8 @@ body {
 /* L2 — Elevated glass panel */
 .glass-l2 {
   background: var(--glass-l2-bg);
-  backdrop-filter: blur(18px) saturate(115%);
-  -webkit-backdrop-filter: blur(18px) saturate(115%);
+  backdrop-filter: blur(24px) saturate(135%);
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
@@ -124,15 +124,15 @@ body {
   background: var(--glass-l3-bg);
   backdrop-filter: blur(12px) saturate(180%);
   -webkit-backdrop-filter: blur(12px) saturate(180%);
-  border: 1px solid rgba(255,255,255,0.22);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.1) inset;
+  border: 1px solid rgba(226,232,236,0.15);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.32), 0 1px 0 rgba(255,255,255,0.055) inset;
 }
 
 /* Fallback for browsers without backdrop-filter */
 @supports not (backdrop-filter: blur(1px)) {
-  .glass-l1 { background: rgba(16, 24, 39, 0.92); }
-  .glass-l2 { background: rgba(24, 36, 56, 0.95); }
-  .glass-l3 { background: rgba(32, 46, 67, 0.97); }
+  .glass-l1 { background: rgba(12, 14, 16, 0.92); }
+  .glass-l2 { background: rgba(15, 17, 19, 0.96); }
+  .glass-l3 { background: rgba(24, 27, 30, 0.97); }
 }
 
 /* ── Glass Button States ─────────────────────────────────────── */

@@ -87,7 +87,7 @@ export function SettingsForm({
           </p>
         )}
 
-        <GlassButton type="submit" variant="primary" loading={saving}>
+        <GlassButton type="submit" variant="primary" icon="save" loading={saving}>
           Save Changes
         </GlassButton>
       </form>

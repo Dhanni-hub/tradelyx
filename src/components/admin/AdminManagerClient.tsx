@@ -125,7 +125,7 @@ export function AdminManagerClient({
 
           {msg && <p role={msg.type === "error" ? "alert" : "status"} className={`status-${msg.type}`}>{msg.message}</p>}
 
-          <GlassButton type="submit" variant="primary" loading={saving}>
+          <GlassButton type="submit" variant="primary" icon="plus" loading={saving}>
             Create Delegated Admin
           </GlassButton>
         </form>
@@ -153,6 +153,7 @@ export function AdminManagerClient({
             {a.role === "ADMIN" && (
               <GlassButton
                 size="sm"
+                icon={a.isActive ? "shield" : "check"}
                 variant={a.isActive ? "danger" : "secondary"}
                 onClick={() => handleToggle(a.id)}
               >

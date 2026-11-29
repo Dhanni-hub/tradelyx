@@ -75,7 +75,7 @@ export function NotificationComposer() {
           required
         />
         {status && <p role={status.type === "error" ? "alert" : "status"} className={`status-${status.type}`}>{status.message}</p>}
-        <GlassButton type="submit" variant="primary" loading={sending}>
+        <GlassButton type="submit" variant="primary" icon="send" loading={sending}>
           Send Broadcast
         </GlassButton>
       </form>

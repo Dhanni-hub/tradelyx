@@ -135,7 +135,7 @@ export function PlanEditorForm({ initial }: PlanEditorFormProps) {
             Plan available for purchase
           </label>
           {status && <p role={status.type === "error" ? "alert" : "status"} className={`status-${status.type}`}>{status.message}</p>}
-          <GlassButton type="submit" variant="gold" loading={saving}>
+          <GlassButton type="submit" variant="gold" icon="save" loading={saving}>
             Save New Plan Version
           </GlassButton>
         </form>

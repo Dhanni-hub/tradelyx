@@ -70,7 +70,7 @@ export function GrantComplimentaryForm() {
           placeholder="e.g. Support compensation"
           required
         />
-        <GlassButton type="submit" variant="gold" loading={loading}>
+        <GlassButton type="submit" variant="gold" icon="plus" loading={loading}>
           Grant Pro
         </GlassButton>
       </form>
@@ -100,7 +100,7 @@ export function RevokeSubButton({ subId }: { subId: string }) {
   }
 
   return (
-    <GlassButton size="sm" variant="danger" onClick={handleRevoke} loading={loading}>
+    <GlassButton size="sm" variant="danger" icon="trash" onClick={handleRevoke} loading={loading}>
       Revoke
     </GlassButton>
   );

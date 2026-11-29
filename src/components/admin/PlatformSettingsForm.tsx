@@ -52,6 +52,7 @@ export function PlatformSettingsForm({ settings }: { settings: SettingItem[] }) 
             />
           </div>
           <GlassButton
+            icon="save"
             size="sm"
             variant="primary"
             onClick={() => handleSave(s.key)}

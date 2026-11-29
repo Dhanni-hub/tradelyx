@@ -6,13 +6,30 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
   as?: "button" | "a";
   href?: string;
+  icon?: "arrow" | "check" | "save" | "plus" | "send" | "download" | "trash" | "shield" | "refresh" | "search" | "logout" | "spark";
 }
+
+const iconPaths = {
+  arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>,
+  check: <><path d="m5 12 4 4L19 6" /></>,
+  save: <><path d="M5 3h12l3 3v15H4V3zM8 3v6h8V3M8 21v-8h8v8" /></>,
+  plus: <><path d="M12 5v14M5 12h14" /></>,
+  send: <><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13" /></>,
+  download: <><path d="M12 3v12m-5-5 5 5 5-5M4 20h16" /></>,
+  trash: <><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3" /></>,
+  shield: <><path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></>,
+  refresh: <><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></>,
+  search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></>,
+  logout: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,
+  spark: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1L19 16Z"/></>,
+};
 
 export function GlassButton({
   children,
   variant = "primary",
   size = "default",
   loading = false,
+  icon,
   className = "",
   disabled,
   ...props
@@ -43,7 +60,10 @@ export function GlassButton({
           {children}
         </span>
       ) : (
-        children
+        <span className="inline-flex items-center justify-center gap-2">
+          {icon && <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0">{iconPaths[icon]}</svg>}
+          {children}
+        </span>
       )}
     </button>
   );

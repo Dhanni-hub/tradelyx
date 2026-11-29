@@ -306,7 +306,7 @@ export function SignalForm({
             </div>
           )}
 
-          <GlassButton type="submit" variant="primary" loading={saving}>
+          <GlassButton type="submit" variant="primary" icon="save" loading={saving}>
             {mode === "create" ? "Save Signal Draft" : "Save Revision"}
           </GlassButton>
         </form>

@@ -34,6 +34,7 @@ export function UpgradeProButton({ label }: { label: string }) {
     <div className="flex flex-col items-end gap-2">
       <GlassButton
         variant="gold"
+        icon="arrow"
         onClick={handleCheckout}
         loading={loading}
       >
