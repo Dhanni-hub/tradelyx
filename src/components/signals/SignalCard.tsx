@@ -79,6 +79,7 @@ export function SignalCard({ signal }: { signal: SignalCardItem }) {
     <article className={`group relative isolate overflow-hidden rounded-[1.45rem] border bg-[#101216] shadow-[0_14px_40px_rgba(0,0,0,0.2)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#13161A] ${signal.direction === "BUY" ? "border-emerald-400/20 hover:border-emerald-400/35" : "border-rose-400/20 hover:border-rose-400/35"}`}>
       <Link
         href={`/signals/${signal.id}`}
+        prefetch={false}
         aria-label={`${signal.instrument} ${signal.direction} signal. Open full details.`}
         className="absolute inset-0 z-0 rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D6B46A]"
       >

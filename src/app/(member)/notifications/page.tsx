@@ -65,6 +65,7 @@ export default async function NotificationsPage() {
               {d.notification.signalId && (
                 <Link
                   href={`/signals/${d.notification.signalId}`}
+                  prefetch={false}
                   className="inline-block text-xs text-[#4A9EFF] hover:underline"
                 >
                   View signal →
