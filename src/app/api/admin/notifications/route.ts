@@ -4,6 +4,9 @@ import { prisma } from "@/lib/db/client";
 import { getApiUser, hasPermission } from "@/lib/auth/session";
 import { audit } from "@/lib/audit/log";
 import { getClientIp } from "@/lib/auth/rate-limit";
+import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
+import { sendTelegramToUsers } from "@/lib/telegram/member-updates";
+import type { Prisma } from "@prisma/client";
 
 const notifSchema = z.object({
   title: z.string().trim().min(3).max(120),
@@ -33,24 +36,22 @@ export async function POST(request: Request) {
   }
 
   const now = new Date();
-  const users =
-    parsed.data.targetTier === "PRO"
-      ? await prisma.user.findMany({
-          where: {
-            isActive: true,
-            subscriptions: {
-              some: {
-                status: { in: ["ACTIVE", "COMPLIMENTARY"] },
-                expiresAt: { gt: now },
-              },
-            },
-          },
-          select: { id: true },
-        })
-      : await prisma.user.findMany({
-          where: { isActive: true },
-          select: { id: true },
-        });
+  const activePro: Prisma.UserWhereInput = {
+    subscriptions: {
+      some: {
+        status: { in: ["ACTIVE", "COMPLIMENTARY"] },
+        expiresAt: { gt: now },
+      },
+    },
+  };
+  const users = await prisma.user.findMany({
+    where: {
+      isActive: true,
+      ...(parsed.data.targetTier === "PRO" ? activePro : {}),
+      ...(parsed.data.targetTier === "FREE" ? { NOT: activePro } : {}),
+    },
+    select: { id: true },
+  });
 
   const notif = await prisma.notification.create({
     data: {
@@ -76,6 +77,9 @@ export async function POST(request: Request) {
     metadata: { targetTier: parsed.data.targetTier, recipientCount: users.length },
     ipAddress: getClientIp(request),
   });
+
+  await sendAdminTelegramAlert(`TRADElyx · Member notification sent\nAudience: ${parsed.data.targetTier}\nRecipients: ${users.length}\nTitle: ${parsed.data.title}`);
+  await sendTelegramToUsers(users.map((user) => user.id), `TRADElyx · ${parsed.data.title}\n\n${parsed.data.body}\n\nOpen TRADElyx: ${process.env.APP_URL ?? ""}`);
 
   return NextResponse.json({ notification: notif, recipientCount: users.length }, { status: 201 });
 }

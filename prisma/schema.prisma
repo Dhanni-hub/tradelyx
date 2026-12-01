@@ -105,6 +105,10 @@ model User {
   lastLoginAt       DateTime?
   referralCode      String    @unique @default(cuid())
   referredById      String?
+  telegramChatId    String?   @unique
+  telegramLinkedAt  DateTime?
+  telegramLinkHash  String?   @unique
+  telegramLinkExpiresAt DateTime?
 
   sessions          Session[]
   permissions       AdminPermission[]

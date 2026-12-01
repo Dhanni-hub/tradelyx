@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/client";
 import { getApiUser } from "@/lib/auth/session";
 import { verifyPassword } from "@/lib/auth/crypto";
+import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
 
 const deleteSchema = z.object({ password: z.string().min(1), confirmation: z.literal("DELETE") });
 
@@ -32,6 +33,8 @@ export async function DELETE(request: Request) {
     await tx.subscription.deleteMany({ where: { userId: user.id } });
     await tx.user.delete({ where: { id: user.id } });
   });
+
+  await sendAdminTelegramAlert(`TRADElyx · Member account deleted\nRole: ${account.role}`);
 
   return NextResponse.json({ success: true });
 }

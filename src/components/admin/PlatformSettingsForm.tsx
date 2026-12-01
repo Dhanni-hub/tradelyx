@@ -18,16 +18,26 @@ export function PlatformSettingsForm({ settings }: { settings: SettingItem[] }) 
     Object.fromEntries(settings.map((s) => [s.key, s.value]))
   );
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ key: string; text: string; error: boolean } | null>(null);
 
   async function handleSave(key: string) {
     setSavingKey(key);
+    setMessage(null);
     try {
-      await fetch("/api/admin/settings", {
+      const response = await fetch("/api/admin/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key, value: values[key] ?? "" }),
       });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) {
+        setMessage({ key, text: result.error ?? "Could not save this setting.", error: true });
+        return;
+      }
+      setMessage({ key, text: "Setting saved.", error: false });
       router.refresh();
+    } catch {
+      setMessage({ key, text: "Could not save this setting. Try again.", error: true });
     } finally {
       setSavingKey(null);
     }
@@ -43,7 +53,9 @@ export function PlatformSettingsForm({ settings }: { settings: SettingItem[] }) 
         >
           <div className="flex-1">
             <GlassInput
-              label={s.key}
+              label={s.key === "SUPPORT_WHATSAPP_NUMBER" ? "WhatsApp support number" : s.key}
+              type={s.key === "SUPPORT_WHATSAPP_NUMBER" ? "tel" : "text"}
+              placeholder={s.key === "SUPPORT_WHATSAPP_NUMBER" ? "+2348012345678" : undefined}
               hint={s.description ?? undefined}
               value={values[s.key] ?? ""}
               onChange={(e) =>
@@ -60,6 +72,7 @@ export function PlatformSettingsForm({ settings }: { settings: SettingItem[] }) 
           >
             Save
           </GlassButton>
+          {message?.key === s.key && <p role={message.error ? "alert" : "status"} className={`text-xs ${message.error ? "text-[#F08080]" : "text-[#8FC7B8]"}`}>{message.text}</p>}
         </GlassCard>
       ))}
     </div>

@@ -7,6 +7,9 @@ import { audit } from "@/lib/audit/log";
 import type { SignalFormData } from "@/lib/signals/validation";
 import type { SignalOutcome } from "@/types";
 import { postSignalToTelegram } from "@/lib/telegram/signal-posts";
+import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
+import { sendTelegramToUsers } from "@/lib/telegram/member-updates";
+import { formatSignalPrice } from "@/lib/signals/format-price";
 
 async function buildChartSvgForSignal(params: {
   marketCode: "FOREX" | "CRYPTO" | "STOCKS";
@@ -183,6 +186,7 @@ export async function updateSignal(
   });
 
   const nextRevNum = (existing.revisions[0]?.revisionNum ?? 0) + 1;
+  let updateRecipientIds: string[] = [];
 
   const updated = await prisma.$transaction(async (tx) => {
     await tx.signalTarget.deleteMany({ where: { signalId } });
@@ -240,6 +244,38 @@ export async function updateSignal(
       },
     });
 
+    if (existing.status === "ACTIVE") {
+      const now = new Date();
+      const eligibleUsers = sig.accessTier === "FREE"
+        ? await tx.user.findMany({ where: { isActive: true }, select: { id: true } })
+        : await tx.user.findMany({
+            where: {
+              isActive: true,
+              OR: [
+                { role: { in: ["ADMIN", "SUPER_ADMIN"] } },
+                { subscriptions: { some: { status: { in: ["ACTIVE", "COMPLIMENTARY"] }, expiresAt: { gt: now } } } },
+              ],
+            },
+            select: { id: true },
+          });
+      updateRecipientIds = eligibleUsers.map((user) => user.id);
+      if (eligibleUsers.length) {
+        const notification = await tx.notification.create({
+          data: {
+            title: `Signal updated: ${instrument.symbol} ${sig.direction}`,
+            body: changeNote?.trim() || "The active setup has updated levels or analysis.",
+            targetTier: sig.accessTier,
+            signalId: sig.id,
+            createdBy: actorId,
+          },
+        });
+        await tx.notificationDelivery.createMany({
+          data: eligibleUsers.map((user) => ({ notificationId: notification.id, userId: user.id })),
+          skipDuplicates: true,
+        });
+      }
+    }
+
     return sig;
   });
 
@@ -252,6 +288,22 @@ export async function updateSignal(
     ipAddress,
   });
 
+  if (existing.status === "ACTIVE" && updateRecipientIds.length) {
+    const price = (value: string) => formatSignalPrice(value, market.code, instrument.symbol, instrument.pipDecimal);
+    const message = [
+      `TRADElyx signal update · ${instrument.symbol} · ${market.code}`,
+      `${updated.direction} · ${updated.timeframe}`,
+      `Entry: ${price(updated.entryPrice.toString())}${updated.entryPriceHigh ? `–${price(updated.entryPriceHigh.toString())}` : ""}`,
+      `SL: ${price(updated.stopLoss.toString())}`,
+      ...updated.targets.map((target) => `TP${target.level}: ${price(target.price.toString())}`),
+      ...(updated.reason ? [`Reason: ${updated.reason.replace(/[\r\n]+/g, " ").slice(0, 280)}`] : []),
+      changeNote?.trim() ? `Update: ${changeNote.trim().replace(/[\r\n]+/g, " ").slice(0, 280)}` : "The active setup has changed.",
+      `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/signals/${signalId}`,
+      "Educational analysis, not financial advice.",
+    ].join("\n");
+    await sendTelegramToUsers(updateRecipientIds, message);
+  }
+
   return updated;
 }
 
@@ -263,6 +315,7 @@ export async function publishSignal(
   const signal = await prisma.signal.findUnique({
     where: { id: signalId },
     include: {
+      market: { select: { code: true } },
       instrument: true,
       targets: true,
       revisions: { orderBy: { revisionNum: "desc" }, take: 1 },
@@ -276,6 +329,7 @@ export async function publishSignal(
 
   const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
   const now = new Date();
+  let notificationUserIds: string[] = [];
 
   const published = await prisma.$transaction(async (tx) => {
     const sig = await tx.signal.update({
@@ -330,6 +384,7 @@ export async function publishSignal(
             },
             select: { id: true },
           });
+    notificationUserIds = eligibleUsers.map((eligible) => eligible.id);
 
     if (eligibleUsers.length > 0) {
       const notif = await tx.notification.create({
@@ -367,6 +422,20 @@ export async function publishSignal(
   });
 
   await postSignalToTelegram(signal.id, "PUBLISHED");
+  await sendAdminTelegramAlert(`TRADElyx · Signal published\n${signal.instrument.symbol} · ${signal.market.code} · ${published.direction}\nAccess: ${published.accessTier}`);
+  const publicUrl = `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/signals/${signal.id}`;
+  const price = (value: { toString(): string }) => formatSignalPrice(value.toString(), signal.market.code, signal.instrument.symbol, signal.instrument.pipDecimal);
+  const telegramSignalMessage = [
+        `TRADElyx${published.accessTier === "PRO" ? " Pro" : ""} signal · ${signal.instrument.symbol} · ${signal.market.code}`,
+        `${published.direction} · ${signal.timeframe}`,
+        `Entry: ${price(signal.entryPrice)}${signal.entryPriceHigh ? `–${price(signal.entryPriceHigh)}` : ""}`,
+        `SL: ${price(signal.stopLoss)}`,
+        ...signal.targets.map((item) => `TP${item.level}: ${price(item.price)}`),
+        ...(signal.reason ? [`Reason: ${signal.reason.replace(/[\r\n]+/g, " ").slice(0, 280)}`] : []),
+        publicUrl,
+        "Educational analysis, not financial advice.",
+      ].join("\n");
+  await sendTelegramToUsers(notificationUserIds, telegramSignalMessage);
 
   return published;
 }
@@ -381,6 +450,8 @@ export async function completeSignal(
   const signal = await prisma.signal.findUnique({
     where: { id: signalId },
     include: {
+      market: { select: { code: true } },
+      instrument: { select: { symbol: true } },
       targets: true,
       revisions: { orderBy: { revisionNum: "desc" }, take: 1 },
     },
@@ -464,6 +535,9 @@ export async function completeSignal(
   });
 
   await postSignalToTelegram(signalId, "CLOSED");
+  await sendAdminTelegramAlert(`TRADElyx · Signal closed\n${signal.instrument.symbol} · ${signal.direction}\nOutcome: ${outcome} · ${resultR >= 0 ? "+" : ""}${resultR.toFixed(2)}R`);
+  const signalRecipients = await prisma.notificationDelivery.findMany({ where: { notification: { signalId } }, select: { userId: true } }).catch(() => []);
+  await sendTelegramToUsers(signalRecipients.map((item) => item.userId), `TRADElyx signal result\n${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}\n${outcome} · ${resultR >= 0 ? "+" : ""}${resultR.toFixed(2)}R\nEducational analysis, not financial advice.`);
 
   return completed;
 }
@@ -481,6 +555,8 @@ export async function cancelSignal(
   const signal = await prisma.signal.findUnique({
     where: { id: signalId },
     include: {
+      market: { select: { code: true } },
+      instrument: { select: { symbol: true } },
       targets: true,
       revisions: { orderBy: { revisionNum: "desc" }, take: 1 },
     },
@@ -536,6 +612,10 @@ export async function cancelSignal(
     metadata: { cancelReason: cancelReason.trim() },
     ipAddress,
   });
+
+  await sendAdminTelegramAlert(`TRADElyx · Signal cancelled\n${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}`);
+  const signalRecipients = await prisma.notificationDelivery.findMany({ where: { notification: { signalId } }, select: { userId: true } }).catch(() => []);
+  await sendTelegramToUsers(signalRecipients.map((item) => item.userId), `TRADElyx signal update\n${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}\nThis setup was cancelled.\nEducational analysis, not financial advice.`);
 
   return cancelled;
 }

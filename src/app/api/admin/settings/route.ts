@@ -28,6 +28,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid setting payload" }, { status: 400 });
   }
 
+  if (parsed.data.key === "SUPPORT_WHATSAPP_NUMBER") {
+    const digits = parsed.data.value.replace(/\D/g, "");
+    if (parsed.data.value.trim() && (digits.length < 8 || digits.length > 15)) {
+      return NextResponse.json(
+        { error: "Enter a WhatsApp number with country code, using 8 to 15 digits." },
+        { status: 400 }
+      );
+    }
+  }
+
   const setting = await prisma.platformSetting.upsert({
     where: { key: parsed.data.key },
     update: { value: parsed.data.value, updatedBy: actor.id },

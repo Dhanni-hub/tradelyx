@@ -11,11 +11,35 @@ export default function ContactPage() {
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [deliveryMessage, setDeliveryMessage] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !message.trim()) return;
-    setSubmitted(true);
+    setError(null);
+    setLoading(true);
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, subject, message }),
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string; delivered?: number; total?: number };
+      if (!response.ok) {
+        setError(result.error ?? "We could not send your message. Please try WhatsApp support or try again later.");
+        return;
+      }
+      setDeliveryMessage(result.delivered === result.total
+        ? "Your message was emailed to the support administrators."
+        : `Your message was delivered to ${result.delivered ?? 0} of ${result.total ?? 0} administrator email addresses.`);
+      setSubmitted(true);
+    } catch {
+      setError("We could not send your message. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -43,8 +67,7 @@ export default function ContactPage() {
               Message received
             </h2>
             <p className="text-sm text-[#AAB6C7] max-w-md mx-auto">
-              Thank you, {name}. Our support team will review your inquiry and
-              respond to {email} as soon as possible.
+              Thank you, {name}. {deliveryMessage} A reply can be sent to {email}.
             </p>
             <div className="pt-2">
               <GlassButton
@@ -56,6 +79,7 @@ export default function ContactPage() {
                   setEmail("");
                   setSubject("");
                   setMessage("");
+                  setDeliveryMessage("");
                 }}
               >
                 Send another message
@@ -64,6 +88,7 @@ export default function ContactPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5">
+            {error && <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <GlassInput
                 label="Full Name"
@@ -94,7 +119,7 @@ export default function ContactPage() {
               onChange={(e) => setMessage(e.target.value)}
               required
             />
-            <GlassButton type="submit" variant="primary" className="w-full sm:w-auto">
+            <GlassButton type="submit" variant="primary" className="w-full sm:w-auto" loading={loading}>
               Send Message
             </GlassButton>
           </form>

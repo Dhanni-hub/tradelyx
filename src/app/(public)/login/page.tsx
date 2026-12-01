@@ -12,6 +12,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -73,11 +74,12 @@ export default function LoginPage() {
           />
           <GlassInput
             label="Password"
-            type="password"
+            type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            rightElement={<button type="button" onClick={() => setShowPassword((shown) => !shown)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} className="rounded px-1 py-1 text-xs font-semibold text-[#AAB6C7] hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">{showPassword ? "Hide" : "Show"}</button>}
             required
           />
           <div className="flex justify-end">

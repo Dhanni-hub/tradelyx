@@ -5,6 +5,7 @@ import { hashPassword, normalizeEmail } from "@/lib/auth/crypto";
 import { createSession } from "@/lib/auth/session";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { audit } from "@/lib/audit/log";
+import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
@@ -93,6 +94,8 @@ export async function POST(request: Request) {
     entityId: user.id,
     ipAddress: ip,
   });
+
+  await sendAdminTelegramAlert(`TRADElyx · New member registered\nRole: ${user.role}\nReferral: ${referrer ? "Referred signup" : "Direct signup"}`);
 
   return NextResponse.json({ user }, { status: 201 });
 }

@@ -51,7 +51,7 @@ export function AdminManagerClient({
           permissionCodes: selected,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; promoted?: boolean };
       if (!res.ok) {
         setMsg({ type: "error", message: data.error ?? "Failed to create administrator." });
         return;
@@ -59,8 +59,10 @@ export function AdminManagerClient({
       setName("");
       setEmail("");
       setPassword("");
-      setMsg({ type: "success", message: "Delegated administrator created." });
+      setMsg({ type: "success", message: data.promoted ? "Existing member promoted to administrator. Their password is unchanged." : "Delegated administrator created." });
       router.refresh();
+    } catch {
+      setMsg({ type: "error", message: "Could not reach the server. Try again." });
     } finally {
       setSaving(false);
     }
@@ -75,15 +77,17 @@ export function AdminManagerClient({
     <div className="space-y-6">
       <GlassCard level={2} className="p-6">
         <h2 className="text-base font-semibold text-[#F4F6FA] mb-4">
-          Create Delegated Administrator
+          Add or Promote Administrator
         </h2>
+        <p className="mb-4 text-xs leading-relaxed text-[#AAB6C7]">
+          Enter an existing member email to promote that account without changing its password. Leave name and password blank for existing members. For a new admin account, enter both.
+        </p>
         <form onSubmit={handleCreate} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <GlassInput
-              label="Full Name"
+              label="Name (new account only)"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              required
             />
             <GlassInput
               label="Email"
@@ -93,12 +97,10 @@ export function AdminManagerClient({
               required
             />
             <GlassInput
-              label="Initial Password (10+ chars)"
+              label="Initial Password (new account only)"
               type="password"
-              minLength={10}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              required
             />
           </div>
 
@@ -126,7 +128,7 @@ export function AdminManagerClient({
           {msg && <p role={msg.type === "error" ? "alert" : "status"} className={`status-${msg.type}`}>{msg.message}</p>}
 
           <GlassButton type="submit" variant="primary" icon="plus" loading={saving}>
-            Create Delegated Admin
+            Add Administrator
           </GlassButton>
         </form>
       </GlassCard>

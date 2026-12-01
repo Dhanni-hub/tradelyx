@@ -3,6 +3,8 @@
 import { prisma } from "@/lib/db/client";
 import { paystackVerify } from "@/lib/payments/paystack";
 import { audit } from "@/lib/audit/log";
+import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
+import { sendTelegramToUser } from "@/lib/telegram/member-updates";
 import type { Prisma } from "@prisma/client";
 
 export interface VerificationCheckInput {
@@ -82,6 +84,8 @@ export async function verifyAndFulfillPayment(
       entityId: payment.id,
       metadata: { reference, status: mappedStatus },
     });
+    await sendAdminTelegramAlert(`TRADElyx · Payment ${mappedStatus.toLowerCase()}\nA checkout did not complete.`);
+    await sendTelegramToUser(payment.userId, `TRADElyx payment update\nYour Pro payment was ${vData.status}. If you believe this is incorrect, contact support.`);
     return { ok: false, status: mappedStatus, message: `Payment ${vData.status}` };
   }
 
@@ -110,6 +114,8 @@ export async function verifyAndFulfillPayment(
       entityId: payment.id,
       metadata: { reference, reason: check.reason },
     });
+    await sendAdminTelegramAlert(`TRADElyx · Payment verification rejected\n${check.reason}`);
+    await sendTelegramToUser(payment.userId, "TRADElyx payment update\nWe could not verify this payment, so Pro access was not activated. Please contact support if funds were deducted.");
     return { ok: false, status: "FAILED", message: check.reason };
   }
 
@@ -200,6 +206,8 @@ export async function verifyAndFulfillPayment(
         subscriptionId: result.subscriptionId,
       },
     });
+    await sendAdminTelegramAlert(`TRADElyx · Pro payment verified\nAmount: NGN ${(payment.amountKobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}\nPro access activated.`);
+    await sendTelegramToUser(payment.userId, "TRADElyx payment confirmed\nYour Pro membership is now active.");
   }
 
   return { ok: true, status: "SUCCESS", message: "Subscription activated" };
@@ -262,5 +270,7 @@ export async function handlePaystackWebhookEvent(
       entityId: payment.id,
       metadata: { event, reference },
     });
+    await sendAdminTelegramAlert(`TRADElyx · Payment ${newStatus.toLowerCase()}\nPaystack event: ${event}`);
+    await sendTelegramToUser(payment.userId, `TRADElyx subscription update\nYour payment was ${newStatus.toLowerCase()} and the associated Pro access was updated. Contact support if you need help.`);
   }
 }

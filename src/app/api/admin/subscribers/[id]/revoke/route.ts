@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db/client";
 import { getApiUser, hasPermission } from "@/lib/auth/session";
 import { audit } from "@/lib/audit/log";
 import { getClientIp } from "@/lib/auth/rate-limit";
+import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
+import { sendTelegramToUser } from "@/lib/telegram/member-updates";
 
 const revokeSchema = z.object({
   reason: z.string().trim().min(3).max(300),
@@ -39,6 +41,7 @@ export async function POST(
       revokedBy: actor.id,
       revokeReason: parsed.data.reason,
     },
+    select: { id: true, userId: true, status: true },
   });
 
   await audit({
@@ -49,6 +52,9 @@ export async function POST(
     metadata: { reason: parsed.data.reason },
     ipAddress: getClientIp(request),
   });
+
+  await sendAdminTelegramAlert(`TRADElyx · Pro access revoked\nReason: ${parsed.data.reason}`);
+  await sendTelegramToUser(sub.userId, "TRADElyx membership update\nYour Pro access was revoked. Contact support if you believe this was a mistake.");
 
   return NextResponse.json({ subscription: sub });
 }

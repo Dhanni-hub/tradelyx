@@ -9,6 +9,18 @@ export default async function AdminSettingsPage() {
   const settings = await prisma.platformSetting.findMany({
     orderBy: { key: "asc" },
   });
+  const settingsForForm = settings.map((setting) => ({
+    key: setting.key,
+    value: setting.value,
+    description: setting.description,
+  }));
+  if (!settingsForForm.some((setting) => setting.key === "SUPPORT_WHATSAPP_NUMBER")) {
+    settingsForForm.push({
+      key: "SUPPORT_WHATSAPP_NUMBER",
+      value: "",
+      description: "International number with country code, e.g. +2348012345678. Used for the public WhatsApp support link.",
+    });
+  }
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -23,11 +35,7 @@ export default async function AdminSettingsPage() {
       </div>
 
       <PlatformSettingsForm
-        settings={settings.map((s) => ({
-          key: s.key,
-          value: s.value,
-          description: s.description,
-        }))}
+        settings={settingsForForm}
       />
     </div>
   );

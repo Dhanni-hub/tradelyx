@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { RiskDisclosure } from "@/components/ui/RiskDisclosure";
+import { WhatsAppSupportLink } from "@/components/public/WhatsAppSupportLink";
 
 export function PublicFooter() {
   return (
@@ -63,6 +64,7 @@ export function PublicFooter() {
                   Contact Support
                 </Link>
               </li>
+              <li><WhatsAppSupportLink /></li>
               <li>
                 <Link href="/login" className="hover:text-[#F4F6FA] transition-colors">
                   Member Login

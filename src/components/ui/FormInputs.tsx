@@ -4,12 +4,14 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   hint?: string;
+  rightElement?: React.ReactNode;
 }
 
 export function GlassInput({
   label,
   error,
   hint,
+  rightElement,
   id,
   className = "",
   ...props
@@ -23,13 +25,16 @@ export function GlassInput({
           {props.required && <span className="text-[#DC6868] ml-1" aria-hidden="true">*</span>}
         </label>
       )}
-      <input
-        id={inputId}
-        className={`input-glass w-full ${error ? "border-[rgba(220,104,104,0.5)] focus:border-[rgba(220,104,104,0.7)]" : ""} ${className}`}
-        aria-invalid={error ? "true" : undefined}
-        aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
-        {...props}
-      />
+      <div className="relative">
+        <input
+          id={inputId}
+          className={`input-glass w-full ${rightElement ? "pr-16" : ""} ${error ? "border-[rgba(220,104,104,0.5)] focus:border-[rgba(220,104,104,0.7)]" : ""} ${className}`}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
+          {...props}
+        />
+        {rightElement && <span className="absolute inset-y-0 right-3 flex items-center">{rightElement}</span>}
+      </div>
       {hint && !error && (
         <p id={`${inputId}-hint`} className="text-xs text-[#AAB6C7]">{hint}</p>
       )}

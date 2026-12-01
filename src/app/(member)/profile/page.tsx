@@ -8,12 +8,13 @@ import { ProfileActions } from "@/components/dashboard/ProfileActions";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { prisma } from "@/lib/db/client";
 import { InviteFriendsCard } from "@/components/dashboard/InviteFriendsCard";
+import { TelegramNotificationsCard } from "@/components/dashboard/TelegramNotificationsCard";
 
 export default async function ProfilePage() {
   const user = await requireAuth();
   const [isPro, referral] = await Promise.all([
     hasProAccess(user.id),
-    prisma.user.findUnique({ where: { id: user.id }, select: { referralCode: true, _count: { select: { referrals: true } } } }),
+    prisma.user.findUnique({ where: { id: user.id }, select: { referralCode: true, telegramLinkedAt: true, _count: { select: { referrals: true } } } }),
   ]);
   const appUrl = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
@@ -67,6 +68,7 @@ export default async function ProfilePage() {
         </div>
         <ProfileActions user={user} />
       </GlassCard>
+      <TelegramNotificationsCard linked={Boolean(referral?.telegramLinkedAt)} />
       {referral && <InviteFriendsCard referralLink={`${appUrl}/r/${referral.referralCode}`} referralCount={referral._count.referrals} />}
     </div>
   );

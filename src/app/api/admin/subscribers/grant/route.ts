@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db/client";
 import { getApiUser, hasPermission } from "@/lib/auth/session";
 import { audit } from "@/lib/audit/log";
 import { getClientIp } from "@/lib/auth/rate-limit";
+import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
+import { sendTelegramToUser } from "@/lib/telegram/member-updates";
 
 const grantSchema = z.object({
   email: z.string().trim().email(),
@@ -80,6 +82,9 @@ export async function POST(request: Request) {
     },
     ipAddress: getClientIp(request),
   });
+
+  await sendAdminTelegramAlert(`TRADElyx · Complimentary Pro access granted\nDuration: ${parsed.data.durationDays} days\nReason: ${parsed.data.reason}`);
+  await sendTelegramToUser(target.id, `TRADElyx membership update\nPro access has been activated for ${parsed.data.durationDays} days.`);
 
   return NextResponse.json({ subscription: sub }, { status: 201 });
 }
