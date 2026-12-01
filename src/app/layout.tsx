@@ -7,24 +7,24 @@ validateEnv();
 
 export const metadata: Metadata = {
   title: {
-    default: "Tradelyx — See the Signal. Know the Move.",
-    template: "%s | Tradelyx",
+    default: "TRADElyx — See the Signal. Know the Move.",
+    template: "%s | TRADElyx",
   },
   description:
     "Trading signals for Forex, Crypto and Stocks. Clear setups for better-informed decisions.",
   keywords: ["trading signals", "forex signals", "crypto signals", "stock signals"],
   metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
-  applicationName: "Tradelyx",
+  applicationName: "TRADElyx",
   robots: { index: true, follow: true },
   openGraph: {
-    title: "Tradelyx",
+    title: "TRADElyx",
     description: "See the Signal. Know the Move.",
     type: "website",
-    siteName: "Tradelyx",
+    siteName: "TRADElyx",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Tradelyx | Structured Trading Signals",
+    title: "TRADElyx | Structured Trading Signals",
     description: "Clear Forex, Crypto and Stock setups with defined risk levels.",
   },
 };
