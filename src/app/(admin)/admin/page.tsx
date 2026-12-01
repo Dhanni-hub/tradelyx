@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { formatNgn } from "@/lib/payments/paystack";
 import { GlassCard, GlassPanel } from "@/components/ui/GlassCard";
+import { NavIcon, type NavIconName } from "@/components/ui/NavIcon";
 
 export default async function AdminOverviewPage() {
   await requireAdmin();
@@ -15,6 +16,7 @@ export default async function AdminOverviewPage() {
     totalUsers,
     activeProCount,
     activeSignals,
+    completedSignals,
     paymentsToday,
     grossRevenueAgg,
     recentLogs,
@@ -27,6 +29,7 @@ export default async function AdminOverviewPage() {
       },
     }),
     prisma.signal.count({ where: { status: "ACTIVE" } }),
+    prisma.signal.count({ where: { status: { in: ["TP1_HIT", "TP2_HIT", "TP3_HIT", "SL_HIT", "CLOSED_MANUAL", "COMPLETED"] } } }),
     prisma.payment.count({
       where: { status: "SUCCESS", paidAt: { gte: startOfDay } },
     }),
@@ -62,37 +65,23 @@ export default async function AdminOverviewPage() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <GlassCard level={1} className="p-5">
-          <p className="text-xs text-[#AAB6C7] uppercase tracking-wider">Users</p>
-          <p className="text-2xl font-bold text-[#F4F6FA] tabular-nums mt-1.5">
-            {totalUsers}
-          </p>
-        </GlassCard>
-        <GlassCard level={1} className="p-5">
-          <p className="text-xs text-[#AAB6C7] uppercase tracking-wider">Active Pro</p>
-          <p className="text-2xl font-bold text-gradient-gold tabular-nums mt-1.5">
-            {activeProCount}
-          </p>
-        </GlassCard>
-        <GlassCard level={1} className="p-5">
-          <p className="text-xs text-[#AAB6C7] uppercase tracking-wider">Active Signals</p>
-          <p className="text-2xl font-bold text-[#4A9EFF] tabular-nums mt-1.5">
-            {activeSignals}
-          </p>
-        </GlassCard>
-        <GlassCard level={1} className="p-5">
-          <p className="text-xs text-[#AAB6C7] uppercase tracking-wider">Payments Today</p>
-          <p className="text-2xl font-bold text-[#F4F6FA] tabular-nums mt-1.5">
-            {paymentsToday}
-          </p>
-        </GlassCard>
-        <GlassCard level={1} className="p-5">
-          <p className="text-xs text-[#AAB6C7] uppercase tracking-wider">Gross NGN</p>
-          <p className="text-2xl font-bold text-[#16A36A] tabular-nums mt-1.5">
-            {formatNgn(grossKobo)}
-          </p>
-        </GlassCard>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {[
+          { label: "Users", value: totalUsers, icon: "users" as const, tone: "text-[#F4F6FA]" },
+          { label: "Active Pro", value: activeProCount, icon: "plans" as const, tone: "text-[#D6B46A]" },
+          { label: "Active signals", value: activeSignals, icon: "signals" as const, tone: "text-[#8FC7B8]" },
+          { label: "Completed", value: completedSignals, icon: "overview" as const, tone: "text-[#8FC7B8]" },
+          { label: "Payments today", value: paymentsToday, icon: "payments" as const, tone: "text-[#F4F6FA]" },
+          { label: "Gross NGN", value: formatNgn(grossKobo), icon: "payments" as const, tone: "text-[#8FC7B8]" },
+        ].map((metric) => (
+          <GlassCard key={metric.label} level={1} className="min-w-0 p-3.5 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-[#AAB6C7] sm:text-xs">{metric.label}</p>
+              <NavIcon name={metric.icon as NavIconName} className={`size-4 shrink-0 ${metric.tone}`} />
+            </div>
+            <p className={`mt-2 truncate text-xl font-bold tabular-nums sm:text-2xl ${metric.tone}`}>{metric.value}</p>
+          </GlassCard>
+        ))}
       </div>
 
       <GlassPanel

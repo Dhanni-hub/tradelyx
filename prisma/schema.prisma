@@ -41,6 +41,11 @@ enum EntryType {
 enum SignalStatus {
   DRAFT
   ACTIVE
+  TP1_HIT
+  TP2_HIT
+  TP3_HIT
+  SL_HIT
+  CLOSED_MANUAL
   COMPLETED
   CANCELLED
 }
@@ -72,6 +77,17 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum TelegramPostEvent {
+  PUBLISHED
+  CLOSED
+}
+
+enum TelegramPostStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 // ─── Users & Auth ─────────────────────────────────────────────────────────────
 
 model User {
@@ -87,6 +103,8 @@ model User {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   lastLoginAt       DateTime?
+  referralCode      String    @unique @default(cuid())
+  referredById      String?
 
   sessions          Session[]
   permissions       AdminPermission[]
@@ -95,6 +113,8 @@ model User {
   notifications     NotificationDelivery[]
   auditLogs         AuditLog[]            @relation("AuditActor")
   passwordResets    PasswordReset[]
+  referrer          User?     @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals         User[]    @relation("UserReferrals")
 
   @@index([role])
   @@index([emailNormalized])
@@ -195,8 +215,12 @@ model Signal {
   stopLoss        Decimal      @db.Decimal(20, 8)
   timeframe       String       // e.g. "1H", "4H", "D1"
   analysis        String?      @db.Text
+  reason          String?      @db.VarChar(280)
   status          SignalStatus @default(DRAFT)
   outcome         SignalOutcome @default(UNRESOLVED)
+  closedAt        DateTime?
+  resultR         Decimal?     @db.Decimal(10, 4)
+  isBacktested    Boolean      @default(false)
   overrideReason  String?      // for validation overrides
   publishedAt     DateTime?
   completedAt     DateTime?
@@ -211,11 +235,29 @@ model Signal {
   targets         SignalTarget[]
   revisions       SignalRevision[]
   chartSnapshots  SignalChartSnapshot[]
+  telegramPosts   SignalTelegramPost[]
 
   @@index([status])
   @@index([marketId])
   @@index([accessTier])
   @@index([publishedAt])
+  @@index([isBacktested, closedAt])
+}
+
+model SignalTelegramPost {
+  id                 String            @id @default(cuid())
+  signalId           String
+  event              TelegramPostEvent
+  status             TelegramPostStatus @default(PENDING)
+  telegramMessageId  String?
+  error              String?           @db.Text
+  createdAt          DateTime          @default(now())
+  sentAt             DateTime?
+
+  signal             Signal            @relation(fields: [signalId], references: [id], onDelete: Cascade)
+
+  @@unique([signalId, event])
+  @@index([status, createdAt])
 }
 
 model SignalTarget {

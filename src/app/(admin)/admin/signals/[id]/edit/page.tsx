@@ -72,6 +72,8 @@ export default async function EditSignalPage({
           tp3,
           timeframe: signal.timeframe,
           analysis: signal.analysis ?? "",
+          reason: signal.reason ?? "",
+          isBacktested: signal.isBacktested,
           overrideReason: signal.overrideReason ?? "",
         }}
       />

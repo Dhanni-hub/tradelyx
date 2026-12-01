@@ -1,12 +1,13 @@
 import React from "react";
 import { requireAuth } from "@/lib/auth/session";
 import { SettingsForm } from "@/components/dashboard/SettingsForm";
+import { DeleteAccountSection } from "@/components/dashboard/DeleteAccountSection";
 
 export default async function SettingsPage() {
   const user = await requireAuth();
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="mx-auto max-w-2xl space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#F4F6FA]">
           Account Settings
@@ -17,6 +18,7 @@ export default async function SettingsPage() {
       </div>
 
       <SettingsForm initialName={user.name ?? ""} email={user.email} />
+      <DeleteAccountSection />
     </div>
   );
 }

@@ -6,7 +6,7 @@ export type AccessTier = "FREE" | "PRO";
 export type Market = "FOREX" | "CRYPTO" | "STOCKS";
 export type Direction = "BUY" | "SELL";
 export type EntryType = "MARKET" | "LIMIT";
-export type SignalStatus = "DRAFT" | "ACTIVE" | "COMPLETED" | "CANCELLED";
+export type SignalStatus = "DRAFT" | "ACTIVE" | "TP1_HIT" | "TP2_HIT" | "TP3_HIT" | "SL_HIT" | "CLOSED_MANUAL" | "COMPLETED" | "CANCELLED";
 export type SignalOutcome =
   | "TP1"
   | "TP2"
@@ -77,8 +77,15 @@ export interface SignalSummary {
   timeframe: string;
   status: SignalStatus;
   outcome: SignalOutcome;
+  reason?: string | null;
+  isBacktested: boolean;
+  closedAt: Date | null;
+  resultR: string | null;
+  riskRewardRatio?: number | null;
   publishedAt: Date | null;
+  createdAt: Date;
   updatedAt: Date;
+  pipDecimal: number;
   targets: SignalTarget[];
 }
 

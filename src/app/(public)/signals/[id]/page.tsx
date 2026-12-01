@@ -1,7 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAuth } from "@/lib/auth/session";
+import type { Metadata } from "next";
+import { getSessionUser } from "@/lib/auth/session";
 import { getSignalDetail } from "@/lib/signals/queries";
 import { generateSignalChartSvg } from "@/lib/charts/engine";
 import { GlassCard, GlassPanel } from "@/components/ui/GlassCard";
@@ -11,19 +12,41 @@ import {
   MarketBadge,
   SignalStatusBadge,
 } from "@/components/ui/Badges";
-import { RiskDisclosure } from "@/components/ui/RiskDisclosure";
+import { EducationalRiskNote } from "@/components/ui/EducationalRiskNote";
 import { SignalSetupChart } from "@/components/signals/SignalSetupChart";
 import { ExportChartButton } from "@/components/signals/ExportChartButton";
-import { SiriOrb } from "@/components/brand/SiriOrb";
+import { NavIcon } from "@/components/ui/NavIcon";
+import { CopySignalButton } from "@/components/signals/CopySignalButton";
+import { formatSignalPrice } from "@/lib/signals/format-price";
+import { ShareSignalButton } from "@/components/signals/ShareSignalButton";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const signal = await getSignalDetail(id, null);
+  if (!signal) return { title: "Signal not found", robots: { index: false, follow: false } };
+  const closed = signal.status !== "ACTIVE";
+  const result = signal.resultR === null ? "" : ` Result: ${Number(signal.resultR) > 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R.`;
+  return {
+    title: `${signal.instrument} ${signal.direction} ${closed ? "Closed Signal" : "Signal Setup"}`,
+    description: `${signal.market} ${signal.instrument} ${signal.direction} setup on ${signal.timeframe}.${result} Educational market analysis, not financial advice.`,
+    robots: { index: closed, follow: true },
+    openGraph: {
+      title: `${signal.instrument} ${signal.direction} · TRADElyx`,
+      description: `${signal.market} ${signal.timeframe} signal.${result}`,
+      type: "article",
+      images: [{ url: `/signals/${signal.id}/opengraph-image`, width: 1200, height: 630 }],
+    },
+  };
+}
 
 export default async function SignalDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await requireAuth();
+  const user = await getSessionUser();
   const { id } = await params;
-  const signal = await getSignalDetail(id, user.id);
+  const signal = await getSignalDetail(id, user?.id ?? null);
 
   if (!signal) {
     notFound();
@@ -34,7 +57,7 @@ export default async function SignalDetailPage({
     return (
       <div className="space-y-6">
         <Link
-          href="/signals"
+          href={user ? "/signals" : "/performance"}
           className="inline-flex items-center gap-1.5 text-xs text-[#AAB6C7] hover:text-[#F4F6FA]"
         >
           ← Back to Signals
@@ -42,7 +65,7 @@ export default async function SignalDetailPage({
 
         <GlassCard level={2} className="p-8 sm:p-12 text-center space-y-6">
           <div className="flex justify-center">
-            <SiriOrb size={72} intensity={0.6} animated />
+            <NavIcon name="plans" className="size-8 text-[#D6B46A]" />
           </div>
           <div className="flex items-center justify-center gap-2">
             <h1 className="text-2xl font-bold text-[#F4F6FA]">
@@ -57,15 +80,16 @@ export default async function SignalDetailPage({
             membership to unlock the entry zone, stop-loss, take-profit targets,
             setup chart, and analyst notes.
           </p>
+          <p className="text-xs text-[#AAB6C7]">Unlock Pro to see exact entry, stop loss, and targets.</p>
           <Link
-            href="/subscription"
+            href={user ? "/subscription" : "/pricing"}
             className="glass-btn glass-btn-gold px-7 py-3 rounded-2xl text-sm inline-flex"
           >
             Upgrade to Pro
           </Link>
         </GlassCard>
 
-        <RiskDisclosure compact />
+        <EducationalRiskNote />
       </div>
     );
   }
@@ -87,20 +111,28 @@ export default async function SignalDetailPage({
   };
 
   const svgForExport = signal.latestChartSvg ?? generateSignalChartSvg(chartInput);
+  const price = (value: string | number) => formatSignalPrice(value, signal.market, signal.instrument, signal.pipDecimal);
+  const isClosed = signal.status !== "ACTIVE";
+  const resultLabel = signal.resultR === null ? null
+    : signal.outcome === "STOP_LOSS" ? "SL hit -1R"
+      : signal.outcome === "BREAKEVEN" ? "Breakeven 0R"
+        : signal.outcome.startsWith("TP") ? `${signal.outcome} hit ${Number(signal.resultR) >= 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R`
+          : `Manually closed ${Number(signal.resultR) >= 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R`;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <Link
-          href="/signals"
+          href={user ? "/signals" : "/performance"}
           className="inline-flex items-center gap-1.5 text-xs text-[#AAB6C7] hover:text-[#F4F6FA]"
         >
           ← Back to Signals
         </Link>
-        <ExportChartButton
-          svgData={svgForExport}
-          filename={`tradelyx-${signal.instrument}-${signal.timeframe}`}
-        />
+        <div className="flex items-center gap-2">
+          {isClosed && <ShareSignalButton title={`${signal.instrument} ${signal.direction} closed result`} />}
+          <CopySignalButton text={`TRADElyx signal: ${signal.instrument} (${signal.market})\nDirection: ${signal.direction}\nEntry: ${price(signal.entryPrice)}${signal.entryPriceHigh ? ` - ${price(signal.entryPriceHigh)}` : ""}\nStop Loss: ${price(signal.stopLoss)}\n${signal.targets.map((target) => `TP${target.level}: ${price(target.price)}`).join("\n")}\nTimeframe: ${signal.timeframe}`} />
+          <ExportChartButton svgData={svgForExport} filename={`tradelyx-${signal.instrument}-${signal.timeframe}`} />
+        </div>
       </div>
 
       {/* Header */}
@@ -131,6 +163,7 @@ export default async function SignalDetailPage({
             </p>
           )}
           <p>Outcome: {signal.outcome}</p>
+          {resultLabel && <p className={`mt-1 font-semibold ${Number(signal.resultR) >= 0 ? "text-[#16A36A]" : "text-[#DC6868]"}`}>{resultLabel}</p>}
         </div>
       </GlassCard>
 
@@ -143,14 +176,14 @@ export default async function SignalDetailPage({
           <div className="glass-l1 rounded-xl p-3.5 flex justify-between text-sm">
             <span className="text-[#AAB6C7]">Entry ({signal.entryType})</span>
             <span className="font-mono tabular-nums font-semibold text-[#4A9EFF]">
-              {signal.entryPrice}
-              {signal.entryPriceHigh ? ` – ${signal.entryPriceHigh}` : ""}
+              {price(signal.entryPrice)}
+              {signal.entryPriceHigh ? ` – ${price(signal.entryPriceHigh)}` : ""}
             </span>
           </div>
           <div className="glass-l1 rounded-xl p-3.5 flex justify-between text-sm">
             <span className="text-[#AAB6C7]">Stop Loss</span>
             <span className="font-mono tabular-nums font-semibold text-[#DC6868]">
-              {signal.stopLoss}
+              {price(signal.stopLoss)}
             </span>
           </div>
           {signal.targets.map((tp) => (
@@ -162,13 +195,14 @@ export default async function SignalDetailPage({
                 Take Profit {tp.level} {tp.hit ? "✓" : ""}
               </span>
               <span className="font-mono tabular-nums font-semibold text-[#16A36A]">
-                {tp.price}
+                {price(tp.price)}
               </span>
             </div>
           ))}
         </GlassPanel>
 
         <GlassPanel title="Analyst Notes" className="lg:col-span-7 space-y-4">
+          {signal.reason && <p className="text-sm font-medium text-[#E2E4E6]">{signal.reason}</p>}
           <p className="text-sm text-[#AAB6C7] leading-relaxed whitespace-pre-line">
             {signal.analysis || "No additional analyst notes provided for this setup."}
           </p>
@@ -201,7 +235,7 @@ export default async function SignalDetailPage({
         </GlassPanel>
       </div>
 
-      <RiskDisclosure compact />
+      <EducationalRiskNote />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -25,7 +25,14 @@ const ADMIN_NAV = [
 export function AdminSidebar({ user }: { user: SessionUser }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [openForPath, setOpenForPath] = useState<string | null>(null);
+  const mobileOpen = openForPath === pathname;
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [mobileOpen]);
 
   async function handleSignOut() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -94,44 +101,35 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
       </aside>
 
       {/* Mobile Header */}
-      <header className="lg:hidden sticky top-0 z-30 px-4 pt-3">
-        <div className="glass-l2 rounded-2xl px-4 py-2.5 flex items-center justify-between">
-          <div className="flex min-w-0 items-center gap-2">
-            <BrandLogo size="sm" />
-            {user.role === "SUPER_ADMIN" && (
-              <Link
-                href="/admin/settings"
-                aria-label="Settings"
-                className={`flex h-10 items-center gap-2 rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
-                  pathname === "/admin/settings"
-                    ? "border-[rgba(202,163,106,0.55)] bg-[rgba(202,163,106,0.16)] text-[#E0BD84]"
-                    : "border-white/10 text-[#C8C0B3] hover:border-[rgba(202,163,106,0.4)] hover:text-[#E0BD84]"
-                }`}
-              >
-                <NavIcon name="settings" className="size-[18px]" />
-                <span>Settings</span>
-              </Link>
-            )}
-          </div>
-          <Link href="/dashboard" className="mr-2 whitespace-nowrap text-[11px] font-medium text-[#B8B8B0]">Member area</Link>
+      <header className="lg:hidden sticky top-0 z-30 px-3 pt-3 sm:px-4">
+        <div className="glass-l2 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-3">
+          <BrandLogo size="sm" />
           <button
             type="button"
-            onClick={() => setMobileOpen((p) => !p)}
-            className="glass-l3 rounded-xl px-3 py-2 text-xs font-medium text-[#F4F6FA]"
+            onClick={() => setOpenForPath(mobileOpen ? null : pathname)}
+            className="glass-l3 inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#F4F6FA]"
             aria-expanded={mobileOpen}
+            aria-controls="admin-mobile-menu"
             aria-label={mobileOpen ? "Close admin menu" : "Open admin menu"}
           >
-            {mobileOpen ? "Close" : "Menu"}
+            <NavIcon name="overview" className="size-4" />{mobileOpen ? "Close" : "Admin menu"}
           </button>
         </div>
         {mobileOpen && (
-          <div className="mt-2 glass-l2 rounded-2xl p-3 grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[min(72dvh,34rem)] overflow-y-auto">
+          <div className="fixed inset-0 z-[100] lg:hidden" role="dialog" aria-modal="true" aria-label="Admin navigation">
+            <button aria-label="Close admin menu" onClick={() => setOpenForPath(null)} className="absolute inset-0 h-full w-full bg-black/90" />
+            <nav id="admin-mobile-menu" aria-label="Admin navigation" className="absolute inset-x-0 top-0 max-h-dvh overflow-y-auto border-b border-white/10 bg-[#0B0B0D] p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl">
+              <div className="mb-3 flex items-center justify-between">
+                <BrandLogo size="sm" />
+                <span className="text-xs text-[#AAB6C7]">{user.role === "SUPER_ADMIN" ? "Super Admin" : "Admin"}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             {visibleLinks.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium ${
+                onClick={() => setOpenForPath(null)}
+                className={`flex min-h-11 items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium ${
                   (item.exact ? pathname === item.href : pathname.startsWith(item.href))
                     ? "bg-white/12 text-[#F4F6FA]"
                     : "text-[#AAB6C7]"
@@ -141,14 +139,15 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
                 <span>{item.label}</span>
               </Link>
             ))}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
+                <Link href="/dashboard" onClick={() => setOpenForPath(null)} className="glass-btn glass-btn-secondary inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs"><NavIcon name="home" className="size-4" />Member area</Link>
+                <button type="button" onClick={handleSignOut} className="glass-btn inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-[#D4A09A]"><NavIcon name="profile" className="size-4" />Sign out</button>
+              </div>
+              <p className="mt-3 truncate text-center text-[11px] text-[#AAB6C7]">{user.email}</p>
+            </nav>
           </div>
         )}
-        <div className="mt-2 flex items-center justify-between rounded-xl border border-white/10 bg-[#101315] px-3 py-2 lg:hidden">
-          <span className="max-w-[65%] truncate text-[11px] text-[#B8B8B0]">{user.email}</span>
-          <button type="button" onClick={handleSignOut} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-[#E0BD84] hover:bg-white/5">
-            Sign out
-          </button>
-        </div>
       </header>
     </>
   );

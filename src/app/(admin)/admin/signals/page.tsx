@@ -10,6 +10,7 @@ import {
   SignalStatusBadge,
 } from "@/components/ui/Badges";
 import { AdminSignalActions } from "@/components/admin/AdminSignalActions";
+import { formatSignalPrice } from "@/lib/signals/format-price";
 
 export default async function AdminSignalsPage() {
   await requireAdmin();
@@ -17,7 +18,8 @@ export default async function AdminSignalsPage() {
   const signals = await prisma.signal.findMany({
     include: {
       market: { select: { code: true } },
-      instrument: { select: { symbol: true } },
+      instrument: { select: { symbol: true, pipDecimal: true } },
+      targets: { select: { level: true }, orderBy: { level: "asc" } },
     },
     orderBy: { createdAt: "desc" },
     take: 50,
@@ -65,7 +67,7 @@ export default async function AdminSignalsPage() {
                   <SignalStatusBadge status={sig.status} />
                 </div>
                 <p className="text-xs text-[#AAB6C7] tabular-nums">
-                  Entry: {sig.entryPrice.toString()} · SL: {sig.stopLoss.toString()} ·{" "}
+                  Entry: {formatSignalPrice(sig.entryPrice.toString(), sig.market.code, sig.instrument.symbol, sig.instrument.pipDecimal)} · SL: {formatSignalPrice(sig.stopLoss.toString(), sig.market.code, sig.instrument.symbol, sig.instrument.pipDecimal)} ·{" "}
                   {sig.timeframe} · Outcome: {sig.outcome}
                 </p>
               </div>
@@ -77,7 +79,7 @@ export default async function AdminSignalsPage() {
                 >
                   Edit
                 </Link>
-                <AdminSignalActions signalId={sig.id} status={sig.status} />
+                <AdminSignalActions signalId={sig.id} status={sig.status} targetLevels={sig.targets.map((target) => target.level)} />
               </div>
             </GlassCard>
           ))

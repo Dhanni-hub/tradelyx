@@ -13,6 +13,7 @@ const registerSchema = z.object({
     .string()
     .min(8, "Password must be at least 8 characters")
     .max(128),
+  referralCode: z.string().trim().min(1).max(40).optional(),
 });
 
 export async function POST(request: Request) {
@@ -54,6 +55,12 @@ export async function POST(request: Request) {
   }
 
   const passwordHash = await hashPassword(parsed.data.password);
+  const referrer = parsed.data.referralCode
+    ? await prisma.user.findUnique({ where: { referralCode: parsed.data.referralCode }, select: { id: true } })
+    : null;
+  if (parsed.data.referralCode && !referrer) {
+    return NextResponse.json({ error: "This invite link is not valid." }, { status: 400 });
+  }
 
   // Always create as MEMBER (Free) — never accept role from client
   const user = await prisma.user.create({
@@ -64,6 +71,7 @@ export async function POST(request: Request) {
       passwordHash,
       role: "MEMBER",
       isActive: true,
+      referredById: referrer?.id,
     },
     select: {
       id: true,

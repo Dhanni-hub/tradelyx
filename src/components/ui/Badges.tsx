@@ -26,7 +26,7 @@ export function DirectionBadge({ direction }: { direction: Direction }) {
 
 export function AccessBadge({ tier }: { tier: AccessTier }) {
   return (
-    <BaseBadge className={tier === "PRO" ? "badge-pro" : "badge-free"}>
+    <BaseBadge className={tier === "PRO" ? "badge-pro" : "border border-white/10 bg-white/[0.04] text-[#C7CFD1]"}>
       {tier === "PRO" ? "★ PRO" : "FREE"}
     </BaseBadge>
   );
@@ -43,8 +43,33 @@ const statusConfig: Record<
   },
   ACTIVE: {
     label: "Active",
-    color: "text-[#4A9EFF] bg-[rgba(74,158,255,0.1)] border border-[rgba(74,158,255,0.3)]",
-    dot: "bg-[#4A9EFF] animate-pulse",
+    color: "text-[#D2D5D8] bg-white/[0.04] border border-white/10",
+    dot: "bg-[#AAB6C7]",
+  },
+  TP1_HIT: {
+    label: "TP1 hit",
+    color: "text-[#16A36A] bg-[rgba(22,163,106,0.1)] border border-[rgba(22,163,106,0.3)]",
+    dot: "bg-[#16A36A]",
+  },
+  TP2_HIT: {
+    label: "TP2 hit",
+    color: "text-[#16A36A] bg-[rgba(22,163,106,0.1)] border border-[rgba(22,163,106,0.3)]",
+    dot: "bg-[#16A36A]",
+  },
+  TP3_HIT: {
+    label: "TP3 hit",
+    color: "text-[#16A36A] bg-[rgba(22,163,106,0.1)] border border-[rgba(22,163,106,0.3)]",
+    dot: "bg-[#16A36A]",
+  },
+  SL_HIT: {
+    label: "SL hit",
+    color: "text-[#DC6868] bg-[rgba(220,104,104,0.1)] border border-[rgba(220,104,104,0.3)]",
+    dot: "bg-[#DC6868]",
+  },
+  CLOSED_MANUAL: {
+    label: "Closed",
+    color: "text-[#AAB6C7] bg-white/5 border border-white/10",
+    dot: "bg-[#AAB6C7]",
   },
   COMPLETED: {
     label: "Completed",
@@ -69,9 +94,9 @@ export function SignalStatusBadge({ status }: { status: SignalStatus }) {
 }
 
 const marketColors: Record<Market, string> = {
-  FOREX: "text-[#4A9EFF] bg-[rgba(74,158,255,0.1)] border border-[rgba(74,158,255,0.25)]",
-  CRYPTO: "text-[#7B6EF6] bg-[rgba(123,110,246,0.1)] border border-[rgba(123,110,246,0.25)]",
-  STOCKS: "text-[#22D3EE] bg-[rgba(34,211,238,0.1)] border border-[rgba(34,211,238,0.25)]",
+  FOREX: "text-[#C7CFD1] bg-white/[0.04] border border-white/10",
+  CRYPTO: "text-[#C7CFD1] bg-white/[0.04] border border-white/10",
+  STOCKS: "text-[#C7CFD1] bg-white/[0.04] border border-white/10",
 };
 
 export function MarketBadge({ market }: { market: Market }) {

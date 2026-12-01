@@ -4,22 +4,23 @@ import { requireAuth } from "@/lib/auth/session";
 import { getSignalsForUser } from "@/lib/signals/queries";
 import { SignalCard } from "@/components/signals/SignalCard";
 import { EmptyState } from "@/components/ui/States";
-import { SiriOrb } from "@/components/brand/SiriOrb";
+import { NavIcon } from "@/components/ui/NavIcon";
+import { EducationalRiskNote } from "@/components/ui/EducationalRiskNote";
 
 interface SignalsPageProps {
   searchParams: Promise<{ market?: string; status?: string }>;
 }
 
 const MARKETS = [
-  { key: "", label: "All Markets" },
-  { key: "FOREX", label: "Forex" },
-  { key: "CRYPTO", label: "Crypto" },
-  { key: "STOCKS", label: "Stocks" },
+  { key: "", label: "All Markets", icon: "layers" as const },
+  { key: "FOREX", label: "Forex", icon: "globe" as const },
+  { key: "CRYPTO", label: "Crypto", icon: "coins" as const },
+  { key: "STOCKS", label: "Stocks", icon: "chart" as const },
 ];
 
 const STATUSES = [
   { key: "ACTIVE", label: "Active" },
-  { key: "COMPLETED", label: "Completed" },
+  { key: "CLOSED", label: "Closed" },
   { key: "CANCELLED", label: "Cancelled" },
 ];
 
@@ -44,10 +45,11 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
           Curated Forex, Cryptocurrency, and Stock setups.
         </p>
       </div>
+      <EducationalRiskNote />
 
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex max-w-full gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {MARKETS.map((m) => {
             const active = market === m.key;
             const href = `/signals?${new URLSearchParams({
@@ -58,12 +60,14 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
               <Link
                 key={m.label}
                 href={href}
-                className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors ${
+                aria-current={active ? "page" : undefined}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${
                   active
-                    ? "bg-[rgba(74,158,255,0.2)] border border-[rgba(74,158,255,0.4)] text-[#F4F6FA]"
-                    : "glass-l1 text-[#AAB6C7] hover:text-[#F4F6FA]"
+                    ? "border-white/20 bg-white/10 text-[#F4F6FA]"
+                    : "border-white/10 bg-[#111216] text-[#AAB6C7] hover:border-white/20 hover:text-[#F4F6FA]"
                 }`}
               >
+                <NavIcon name={m.icon} className="size-4" />
                 {m.label}
               </Link>
             );
@@ -98,13 +102,13 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
       {signals.length === 0 ? (
         <div className="glass-l1 rounded-2xl">
           <EmptyState
-            icon={<SiriOrb size={52} intensity={0.4} animated={false} />}
-            title="No signals match this filter"
+            icon={<NavIcon name="signals" className="size-8 text-[#8FC7B8]" />}
+            title={status === "ACTIVE" && market ? `No active ${market.toLowerCase()} signals right now` : "No signals match this filter"}
             description="Try switching markets or viewing completed setups."
           />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="space-y-3">
           {signals.map((sig) => (
             <SignalCard key={sig.id} signal={sig} />
           ))}

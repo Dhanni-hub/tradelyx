@@ -3,6 +3,7 @@
 // NEVER creates synthetic candles or implies live/historical market data.
 
 import type { ChartInput } from "@/types";
+import { formatSignalPrice } from "@/lib/signals/format-price";
 
 interface ChartDimensions {
   width: number;
@@ -41,10 +42,6 @@ const CHART_COLORS = {
   rangeBand: "rgba(74,158,255,0.06)",
   disclaimer: "#6B7280",
 };
-
-function formatPrice(price: number, pipDecimal: number): string {
-  return price.toFixed(pipDecimal);
-}
 
 export function generateSignalChartSvg(input: ChartInput): string {
   const dims = DEFAULT_DIMS;
@@ -136,16 +133,16 @@ export function generateSignalChartSvg(input: ChartInput): string {
   // ── Stop Loss Line ─────────────────────────────────────────────
   lines.push(`<line x1="${paddingLeft}" y1="${slY}" x2="${width - paddingRight}" y2="${slY}" stroke="${CHART_COLORS.stopLoss}" stroke-width="1.5" stroke-dasharray="6,3"/>`);
   lines.push(`<text x="${width - paddingRight + 6}" y="${slY + 4}" fill="${CHART_COLORS.stopLoss}" font-size="11" font-family="Inter,system-ui,sans-serif" font-weight="600">SL</text>`);
-  lines.push(`<text x="${width - paddingRight + 6}" y="${slY + 16}" fill="${CHART_COLORS.stopLoss}" font-size="10" font-family="monospace">${formatPrice(input.stopLoss, input.pipDecimal)}</text>`);
+  lines.push(`<text x="${width - paddingRight + 6}" y="${slY + 16}" fill="${CHART_COLORS.stopLoss}" font-size="10" font-family="monospace">${formatSignalPrice(input.stopLoss, input.market, input.instrument, input.pipDecimal)}</text>`);
 
   // ── Entry Line ────────────────────────────────────────────────
   lines.push(`<line x1="${paddingLeft}" y1="${entryY}" x2="${width - paddingRight}" y2="${entryY}" stroke="${CHART_COLORS.entry}" stroke-width="2"/>`);
   lines.push(`<text x="${width - paddingRight + 6}" y="${entryY + 4}" fill="${CHART_COLORS.entry}" font-size="11" font-family="Inter,system-ui,sans-serif" font-weight="600">ENTRY</text>`);
-  lines.push(`<text x="${width - paddingRight + 6}" y="${entryY + 16}" fill="${CHART_COLORS.entry}" font-size="10" font-family="monospace">${formatPrice(input.entryPrice, input.pipDecimal)}</text>`);
+  lines.push(`<text x="${width - paddingRight + 6}" y="${entryY + 16}" fill="${CHART_COLORS.entry}" font-size="10" font-family="monospace">${formatSignalPrice(input.entryPrice, input.market, input.instrument, input.pipDecimal)}</text>`);
 
   if (entryHighY !== null && input.entryPriceHigh) {
     lines.push(`<line x1="${paddingLeft}" y1="${entryHighY}" x2="${width - paddingRight}" y2="${entryHighY}" stroke="${CHART_COLORS.entry}" stroke-width="1" stroke-dasharray="3,3" opacity="0.7"/>`);
-    lines.push(`<text x="${paddingLeft - 6}" y="${entryHighY + 4}" fill="${CHART_COLORS.entry}" font-size="10" font-family="monospace" text-anchor="end" opacity="0.7">${formatPrice(input.entryPriceHigh, input.pipDecimal)}</text>`);
+    lines.push(`<text x="${paddingLeft - 6}" y="${entryHighY + 4}" fill="${CHART_COLORS.entry}" font-size="10" font-family="monospace" text-anchor="end" opacity="0.7">${formatSignalPrice(input.entryPriceHigh, input.market, input.instrument, input.pipDecimal)}</text>`);
   }
 
   // ── TP Lines ──────────────────────────────────────────────────
@@ -155,7 +152,7 @@ export function generateSignalChartSvg(input: ChartInput): string {
     const rrInfo = rrLabels.find((r) => r.level === tp.level);
     lines.push(`<line x1="${paddingLeft}" y1="${tp.y}" x2="${width - paddingRight}" y2="${tp.y}" stroke="${color}" stroke-width="1.5" stroke-dasharray="6,3"/>`);
     lines.push(`<text x="${width - paddingRight + 6}" y="${tp.y + 4}" fill="${color}" font-size="11" font-family="Inter,system-ui,sans-serif" font-weight="600">TP${tp.level}</text>`);
-    lines.push(`<text x="${width - paddingRight + 6}" y="${tp.y + 16}" fill="${color}" font-size="10" font-family="monospace">${formatPrice(tp.price, input.pipDecimal)}</text>`);
+    lines.push(`<text x="${width - paddingRight + 6}" y="${tp.y + 16}" fill="${color}" font-size="10" font-family="monospace">${formatSignalPrice(tp.price, input.market, input.instrument, input.pipDecimal)}</text>`);
     if (rrInfo) {
       lines.push(`<text x="${width - paddingRight + 6}" y="${tp.y + 28}" fill="${CHART_COLORS.gold}" font-size="9" font-family="Inter,system-ui,sans-serif">1:${rrInfo.rr}</text>`);
     }
@@ -201,8 +198,9 @@ export function generateSignalChartSvg(input: ChartInput): string {
 
 /** Summary text for accessibility (screen readers) */
 export function generateChartAccessibilitySummary(input: ChartInput): string {
+  const price = (value: number) => formatSignalPrice(value, input.market, input.instrument, input.pipDecimal);
   const tpList = input.targets
-    .map((t) => `TP${t.level} at ${input.entryPrice}`)
+    .map((t) => `TP${t.level} at ${price(t.price)}`)
     .join(", ");
-  return `${input.instrument} ${input.market} ${input.direction} signal setup. Entry: ${input.entryPrice}. Stop loss: ${input.stopLoss}. Targets: ${tpList}. Timeframe: ${input.timeframe}. This is a setup illustration, not live market data.`;
+  return `${input.instrument} ${input.market} ${input.direction} signal setup. Entry: ${price(input.entryPrice)}. Stop loss: ${price(input.stopLoss)}. Targets: ${tpList}. Timeframe: ${input.timeframe}. This is a setup illustration, not live market data.`;
 }

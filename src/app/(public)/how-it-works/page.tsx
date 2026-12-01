@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { SiriOrb } from "@/components/brand/SiriOrb";
+import { NavIcon } from "@/components/ui/NavIcon";
 
 export const metadata: Metadata = {
   title: "How It Works",
@@ -33,7 +33,7 @@ export default function HowItWorksPage() {
     <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-14">
       <div className="text-center space-y-4">
         <div className="flex justify-center mb-4">
-          <SiriOrb size={72} intensity={0.6} animated />
+          <NavIcon name="signals" className="size-7 text-[#8FC7B8]" />
         </div>
         <h1 className="text-3xl sm:text-5xl font-bold text-[#F4F6FA]">
           How <span className="text-gradient-blue-violet">Tradelyx</span> Works

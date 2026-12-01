@@ -13,6 +13,7 @@ const completeSchema = z.object({
     "BREAKEVEN",
     "MANUALLY_CLOSED",
   ]),
+  exitPrice: z.number().positive().finite().optional(),
 });
 
 export async function POST(
@@ -45,6 +46,7 @@ export async function POST(
     const signal = await completeSignal(
       id,
       parsed.data.outcome,
+      parsed.data.exitPrice ?? null,
       user.id,
       getClientIp(request)
     );

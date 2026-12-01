@@ -6,7 +6,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
   as?: "button" | "a";
   href?: string;
-  icon?: "arrow" | "check" | "save" | "plus" | "send" | "download" | "trash" | "shield" | "refresh" | "search" | "logout" | "spark";
+  icon?: "arrow" | "check" | "save" | "plus" | "send" | "download" | "trash" | "shield" | "refresh" | "search" | "logout" | "spark" | "copy";
 }
 
 const iconPaths = {
@@ -22,6 +22,7 @@ const iconPaths = {
   search: <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></>,
   logout: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,
   spark: <><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1L19 16Z"/></>,
+  copy: <><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></>,
 };
 
 export function GlassButton({

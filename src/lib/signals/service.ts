@@ -6,6 +6,7 @@ import { generateSignalChartSvg } from "@/lib/charts/engine";
 import { audit } from "@/lib/audit/log";
 import type { SignalFormData } from "@/lib/signals/validation";
 import type { SignalOutcome } from "@/types";
+import { postSignalToTelegram } from "@/lib/telegram/signal-posts";
 
 async function buildChartSvgForSignal(params: {
   marketCode: "FOREX" | "CRYPTO" | "STOCKS";
@@ -76,6 +77,8 @@ export async function createSignal(
         stopLoss: data.stopLoss,
         timeframe: data.timeframe,
         analysis: data.analysis ?? null,
+        reason: data.reason ?? null,
+        isBacktested: data.isBacktested,
         overrideReason: data.overrideReason ?? null,
         status: "DRAFT",
         outcome: "UNRESOLVED",
@@ -197,6 +200,8 @@ export async function updateSignal(
         stopLoss: data.stopLoss,
         timeframe: data.timeframe,
         analysis: data.analysis ?? null,
+        reason: data.reason ?? null,
+        isBacktested: data.isBacktested,
         overrideReason: data.overrideReason ?? null,
         targets: {
           create: data.targets.map((t) => ({
@@ -361,12 +366,15 @@ export async function publishSignal(
     ipAddress,
   });
 
+  await postSignalToTelegram(signal.id, "PUBLISHED");
+
   return published;
 }
 
 export async function completeSignal(
   signalId: string,
   outcome: SignalOutcome,
+  requestedExitPrice: number | null,
   actorId: string,
   ipAddress?: string
 ) {
@@ -380,22 +388,49 @@ export async function completeSignal(
 
   if (!signal) throw new Error("Signal not found");
   if (signal.status !== "ACTIVE") {
-    throw new Error("Only ACTIVE signals can be completed");
+    throw new Error("Only active signals can be closed");
   }
+
+  const targetLevel = outcome === "TP1" ? 1 : outcome === "TP2" ? 2 : outcome === "TP3" ? 3 : null;
+  const target = targetLevel === null ? null : signal.targets.find((item) => item.level === targetLevel);
+  if (targetLevel !== null && !target) throw new Error(`TP${targetLevel} is not configured for this signal`);
+  if (outcome === "MANUALLY_CLOSED" && (requestedExitPrice === null || !Number.isFinite(requestedExitPrice) || requestedExitPrice <= 0)) {
+    throw new Error("Enter a valid exit price to close manually");
+  }
+
+  const exitPrice = target ? Number(target.price) : outcome === "STOP_LOSS" ? Number(signal.stopLoss) : outcome === "BREAKEVEN" ? Number(signal.entryPrice) : requestedExitPrice;
+  const risk = Math.abs(Number(signal.entryPrice) - Number(signal.stopLoss));
+  if (!exitPrice || risk <= 0) throw new Error("Signal entry and stop loss must define a non-zero risk");
+  const signedMove = (exitPrice - Number(signal.entryPrice)) * (signal.direction === "BUY" ? 1 : -1);
+  const resultR = Number((signedMove / risk).toFixed(4));
+  const nextStatus = outcome === "TP1" ? "TP1_HIT"
+    : outcome === "TP2" ? "TP2_HIT"
+      : outcome === "TP3" ? "TP3_HIT"
+        : outcome === "STOP_LOSS" ? "SL_HIT" : "CLOSED_MANUAL";
 
   const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
   const now = new Date();
 
   const completed = await prisma.$transaction(async (tx) => {
-    const sig = await tx.signal.update({
-      where: { id: signalId },
+    const claimed = await tx.signal.updateMany({
+      where: { id: signalId, status: "ACTIVE" },
       data: {
-        status: "COMPLETED",
+        status: nextStatus,
         outcome,
         completedAt: now,
+        closedAt: now,
+        resultR: resultR.toFixed(4),
       },
-      include: { targets: true },
     });
+    if (claimed.count !== 1) throw new Error("This signal was already closed");
+
+    if (targetLevel !== null) {
+      await tx.signalTarget.updateMany({
+        where: { signalId, level: { lte: targetLevel } },
+        data: { hit: true, hitAt: now },
+      });
+    }
+    const sig = await tx.signal.findUniqueOrThrow({ where: { id: signalId }, include: { targets: true } });
 
     await tx.signalRevision.create({
       data: {
@@ -411,7 +446,7 @@ export async function completeSignal(
             price: t.price.toString(),
           })),
         },
-        changeNote: `Signal marked completed (${outcome})`,
+        changeNote: `Signal closed (${outcome}) at ${exitPrice}; result ${resultR.toFixed(2)}R`,
         authorId: actorId,
       },
     });
@@ -424,9 +459,11 @@ export async function completeSignal(
     action: "SIGNAL_COMPLETED",
     entityType: "Signal",
     entityId: signalId,
-    metadata: { outcome },
+    metadata: { outcome, exitPrice, resultR },
     ipAddress,
   });
+
+  await postSignalToTelegram(signalId, "CLOSED");
 
   return completed;
 }
@@ -463,6 +500,7 @@ export async function cancelSignal(
       data: {
         status: "CANCELLED",
         cancelledAt: now,
+        closedAt: now,
         cancelReason: cancelReason.trim(),
       },
       include: { targets: true },

@@ -28,7 +28,6 @@ const MOBILE_BOTTOM_NAV = [
   { href: "/dashboard", label: "Home", icon: "home" },
   { href: "/signals", label: "Signals", icon: "signals" },
   { href: "/subscription", label: "Pro", icon: "plans" },
-  { href: "/profile", label: "Profile", icon: "profile" },
 ];
 
 export function MemberShell({
@@ -139,36 +138,52 @@ export function MemberShell({
       </header>
 
       {/* Main Content */}
-      <main className="atmo-content flex-1 md:pl-64 pb-24 md:pb-10">
+      <main className="atmo-content flex-1 md:pl-64 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </div>
       </main>
 
-      {/* Mobile Fixed Bottom Navigation (Home, Signals, Pro, Profile) */}
+      {/* Floating mobile navigation: three grouped destinations and a separate profile action */}
       <nav
         aria-label="Mobile bottom navigation"
-        className="md:hidden fixed bottom-3 inset-x-3 z-40 glass-l2 rounded-2xl px-2 py-2 flex items-center justify-around"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
       >
-        {MOBILE_BOTTOM_NAV.map((item) => {
-          const active =
-            pathname === item.href ||
-            (item.href !== "/dashboard" && pathname.startsWith(item.href));
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl text-[11px] font-medium transition-colors ${
-                active
-                  ? "text-[#F4F6FA] bg-white/10"
-                  : "text-[#AAB6C7] hover:text-[#F4F6FA]"
-              }`}
-            >
-              <NavIcon name={item.icon as NavIconName} className="size-[18px]" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
+        <div className="mx-auto flex w-full max-w-[420px] items-center justify-center gap-3">
+          <div className="pointer-events-auto flex min-w-0 flex-1 items-center justify-around rounded-full border border-white/10 bg-[#15171B]/95 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-2xl">
+            {MOBILE_BOTTOM_NAV.map((item) => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full px-1 py-2.5 text-[10px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                    active
+                      ? "bg-[#292C32] text-[#F4F6FA] shadow-inner"
+                      : "text-[#AAB6C7] hover:bg-white/[0.06] hover:text-[#F4F6FA]"
+                  }`}
+                >
+                  <NavIcon name={item.icon as NavIconName} className="size-5" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+
+          <Link
+            href="/profile"
+            aria-label="Profile"
+            aria-current={pathname === "/profile" ? "page" : undefined}
+            className={`pointer-events-auto flex size-[54px] shrink-0 items-center justify-center rounded-full border shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-2xl transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+              pathname === "/profile"
+                ? "border-white/20 bg-[#292C32] text-white"
+                : "border-white/10 bg-[#15171B]/95 text-[#AAB6C7] hover:bg-[#22252A] hover:text-white"
+            }`}
+          >
+            <NavIcon name="profile" className="size-[22px]" />
+          </Link>
+        </div>
       </nav>
     </div>
   );

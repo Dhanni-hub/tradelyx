@@ -3,6 +3,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { AccessBadge } from "@/components/ui/Badges";
+import { getPublicProPricing } from "@/lib/plans/public-pricing";
+import { formatNgn } from "@/lib/payments/paystack";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -10,7 +14,8 @@ export const metadata: Metadata = {
     "Simple Free and Pro membership pricing in NGN via Paystack with no automatic recurring charges.",
 };
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const proPricing = await getPublicProPricing();
   return (
     <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-14">
       <div className="text-center space-y-3 max-w-2xl mx-auto">
@@ -75,8 +80,8 @@ export default function PricingPage() {
               <AccessBadge tier="PRO" />
             </div>
             <p className="text-4xl font-bold text-gradient-gold tabular-nums mb-2">
-              ₦15,000
-              <span className="text-sm font-normal text-[#AAB6C7]"> / 30 days</span>
+              {proPricing ? formatNgn(proPricing.priceKobo) : "See current pricing"}
+              {proPricing && <span className="text-sm font-normal text-[#AAB6C7]"> / {proPricing.durationDays} days</span>}
             </p>
             <p className="text-sm text-[#AAB6C7] mb-6">
               Full access to every Pro setup across all markets, paid once via Paystack.

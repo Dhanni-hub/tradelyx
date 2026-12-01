@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { SiriOrb } from "@/components/brand/SiriOrb";
+import { NavIcon } from "@/components/ui/NavIcon";
 
 export const metadata: Metadata = {
   title: "About",
@@ -13,7 +13,7 @@ export default function AboutPage() {
     <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-10">
       <div className="text-center space-y-4">
         <div className="flex justify-center">
-          <SiriOrb size={80} intensity={0.65} animated />
+          <NavIcon name="overview" className="size-7 text-[#8FC7B8]" />
         </div>
         <h1 className="text-3xl sm:text-5xl font-bold text-[#F4F6FA]">
           About <span className="text-gradient-blue-violet">Tradelyx</span>

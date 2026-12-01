@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassInput } from "@/components/ui/FormInputs";
 import { GlassButton } from "@/components/ui/GlassButton";
-import { SiriOrb } from "@/components/brand/SiriOrb";
+import { NavIcon } from "@/components/ui/NavIcon";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -44,7 +44,7 @@ export default function LoginPage() {
       <GlassCard level={2} className="p-7 sm:p-8 space-y-6">
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-3">
-            <SiriOrb size={56} intensity={0.6} animated />
+            <NavIcon name="profile" className="size-6 text-[#8FC7B8]" />
           </div>
           <h1 className="text-2xl font-bold text-[#F4F6FA]">Welcome back</h1>
           <p className="text-sm text-[#AAB6C7]">

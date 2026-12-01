@@ -4,7 +4,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { EmptyState } from "@/components/ui/States";
-import { SiriOrb } from "@/components/brand/SiriOrb";
+import { NavIcon } from "@/components/ui/NavIcon";
 
 export default async function NotificationsPage() {
   const user = await requireAuth();
@@ -39,7 +39,7 @@ export default async function NotificationsPage() {
       {deliveries.length === 0 ? (
         <GlassCard level={1}>
           <EmptyState
-            icon={<SiriOrb size={48} intensity={0.4} animated={false} />}
+            icon={<NavIcon name="bell" className="size-8 text-[#8FC7B8]" />}
             title="No notifications yet"
             description="When new signals or updates are published for your tier, they will appear here."
           />

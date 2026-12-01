@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassInput } from "@/components/ui/FormInputs";
 import { GlassButton } from "@/components/ui/GlassButton";
-import { SiriOrb } from "@/components/brand/SiriOrb";
+import { NavIcon } from "@/components/ui/NavIcon";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -24,7 +24,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name, email, password, referralCode: new URLSearchParams(window.location.search).get("ref") ?? undefined }),
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -45,7 +45,7 @@ export default function RegisterPage() {
       <GlassCard level={2} className="p-7 sm:p-8 space-y-6">
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-3">
-            <SiriOrb size={56} intensity={0.6} animated />
+            <NavIcon name="profile" className="size-6 text-[#8FC7B8]" />
           </div>
           <h1 className="text-2xl font-bold text-[#F4F6FA]">
             Create Free Account

@@ -2,7 +2,6 @@
 // Add all components here as they are built
 
 // Brand
-export { SiriOrb, HeroOrb } from "./brand/SiriOrb";
 export { BrandLogo } from "./brand/BrandLogo";
 
 // UI primitives

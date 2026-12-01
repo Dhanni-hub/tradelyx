@@ -25,17 +25,7 @@ export function BrandLogo({
       href="/"
       className={`inline-flex items-center gap-2 font-bold tracking-tight ${textSizes[size]} ${className}`}
     >
-      {/* Orb mark */}
-      <span className="relative flex items-center justify-center">
-        <span
-          className={`${dotSizes[size]} rounded-full`}
-          style={{
-            background:
-              "conic-gradient(from 0deg, #78A69B, #D6B46A, #9BC5B7, #9A8068, #78A69B)",
-            boxShadow: "0 0 12px rgba(120,166,155,0.45)",
-          }}
-        />
-      </span>
+      <span aria-hidden="true" className={`${dotSizes[size]} shrink-0 rounded-full bg-[#F4F6FA]/80`} />
       {/* Wordmark */}
       <span className="text-gradient-blue-violet">TRADE</span>
       <span

@@ -52,10 +52,14 @@ export function ExportChartButton({ svgData, filename }: ExportChartButtonProps)
     <GlassButton
       variant="secondary"
       size="sm"
+      icon="download"
       onClick={handleExport}
       loading={exporting}
+      aria-label={exporting ? "Exporting signal chart" : "Export signal chart as PNG"}
+      title={exporting ? "Exporting chart…" : "Export chart as PNG"}
+      className="!size-10 !p-0"
     >
-      Export PNG
+      <span className="sr-only">Export PNG</span>
     </GlassButton>
   );
 }

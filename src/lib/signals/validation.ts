@@ -21,6 +21,8 @@ export const signalSchema = z
     stopLoss: priceSchema,
     timeframe: z.string().min(1).max(10),
     analysis: z.string().max(5000).optional().nullable(),
+    reason: z.string().max(280, "Reason must be 280 characters or fewer").optional().nullable(),
+    isBacktested: z.boolean().optional().default(false),
     targets: z
       .array(
         z.object({

@@ -8,12 +8,15 @@ import type { SignalStatus } from "@/types";
 export function AdminSignalActions({
   signalId,
   status,
+  targetLevels,
 }: {
   signalId: string;
   status: SignalStatus;
+  targetLevels: number[];
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handlePublish() {
     setLoading(true);
@@ -25,18 +28,37 @@ export function AdminSignalActions({
     }
   }
 
-  async function handleComplete(outcome: string) {
+  async function handleComplete(outcome: string, exitPrice?: number) {
     setLoading(true);
+    setError(null);
     try {
-      await fetch(`/api/admin/signals/${signalId}/complete`, {
+      const response = await fetch(`/api/admin/signals/${signalId}/complete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ outcome }),
+        body: JSON.stringify({ outcome, ...(exitPrice === undefined ? {} : { exitPrice }) }),
       });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) {
+        setError(result.error ?? "Could not close signal.");
+        return;
+      }
       router.refresh();
+    } catch {
+      setError("Network error while closing signal. Check the current signal state before retrying.");
     } finally {
       setLoading(false);
     }
+  }
+
+  function closeManually() {
+    const value = window.prompt("Enter the actual exit price:");
+    if (value === null) return;
+    const exitPrice = Number(value);
+    if (!Number.isFinite(exitPrice) || exitPrice <= 0) {
+      setError("Enter a valid positive exit price.");
+      return;
+    }
+    void handleComplete("MANUALLY_CLOSED", exitPrice);
   }
 
   async function handleCancel() {
@@ -69,14 +91,7 @@ export function AdminSignalActions({
       )}
       {status === "ACTIVE" && (
         <>
-          <GlassButton
-            size="sm"
-            variant="secondary"
-            onClick={() => handleComplete("TP1")}
-            loading={loading}
-          >
-            Hit TP1
-          </GlassButton>
+          {targetLevels.map((level) => <GlassButton key={level} size="sm" variant="secondary" onClick={() => handleComplete(`TP${level}`)} loading={loading}>Hit TP{level}</GlassButton>)}
           <GlassButton
             size="sm"
             variant="secondary"
@@ -85,8 +100,10 @@ export function AdminSignalActions({
           >
             Hit SL
           </GlassButton>
+          <GlassButton size="sm" variant="secondary" onClick={closeManually} loading={loading}>Close at price</GlassButton>
         </>
       )}
+      {error && <p role="alert" className="basis-full text-xs text-[#F08080]">{error}</p>}
       {(status === "DRAFT" || status === "ACTIVE") && (
         <GlassButton
           size="sm"

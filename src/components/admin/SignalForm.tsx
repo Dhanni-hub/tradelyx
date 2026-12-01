@@ -9,8 +9,9 @@ import {
   GlassTextarea,
 } from "@/components/ui/FormInputs";
 import { GlassButton } from "@/components/ui/GlassButton";
-import { SignalSetupChart } from "@/components/signals/SignalSetupChart";
+import { CandlestickSetupPreview } from "@/components/signals/CandlestickSetupPreview";
 import type { AccessTier, Direction, EntryType, Market } from "@/types";
+import { formatSignalPrice } from "@/lib/signals/format-price";
 
 export interface InstrumentOption {
   id: string;
@@ -25,6 +26,38 @@ export interface MarketOption {
   id: string;
   code: Market;
   name: string;
+}
+
+function sampleEntry(market: Market, symbol: string) {
+  if (market === "FOREX") return symbol.includes("JPY") ? 150 : symbol.includes("XAU") ? 2350 : 1.085;
+  if (market === "CRYPTO") {
+    if (symbol.startsWith("BTC")) return 65000;
+    if (symbol.startsWith("ETH")) return 3200;
+    if (symbol.startsWith("BNB")) return 580;
+    if (symbol.startsWith("SOL")) return 145;
+    if (symbol.startsWith("XRP")) return 0.52;
+    if (symbol.startsWith("ADA")) return 0.45;
+    return 0.15;
+  }
+  if (symbol === "TSLA") return 350;
+  if (symbol === "NVDA") return 130;
+  if (symbol === "MSFT") return 420;
+  if (symbol === "AMZN") return 190;
+  if (symbol === "GOOGL") return 175;
+  return 220;
+}
+
+function sampleLevels(instrument: InstrumentOption, direction: Direction) {
+  const entry = sampleEntry(instrument.marketCode, instrument.symbol);
+  const isStandardForex = instrument.marketCode === "FOREX" && !instrument.symbol.includes("JPY") && !instrument.symbol.includes("XAU");
+  const delta = isStandardForex ? 0.0045 : 0.015;
+  const stop = direction === "BUY" ? entry * (1 - delta) : entry * (1 + delta);
+  const target = direction === "BUY" ? entry * (1 + delta * 2) : entry * (1 - delta * 2);
+  return {
+    entry: formatSignalPrice(entry, instrument.marketCode, instrument.symbol, instrument.pipDecimal),
+    stop: formatSignalPrice(stop, instrument.marketCode, instrument.symbol, instrument.pipDecimal),
+    target: formatSignalPrice(target, instrument.marketCode, instrument.symbol, instrument.pipDecimal),
+  };
 }
 
 interface SignalFormProps {
@@ -46,6 +79,8 @@ interface SignalFormProps {
     tp3: string;
     timeframe: string;
     analysis: string;
+    reason?: string;
+    isBacktested?: boolean;
     overrideReason: string;
   };
 }
@@ -58,26 +93,33 @@ export function SignalForm({
   initial,
 }: SignalFormProps) {
   const router = useRouter();
-  const [marketId, setMarketId] = useState(initial?.marketId ?? markets[0]?.id ?? "");
+  const initialMarketId = initial?.marketId ?? markets[0]?.id ?? "";
+  const initialInstrument = instruments.find((instrument) => instrument.id === initial?.instrumentId)
+    ?? instruments.find((instrument) => instrument.marketId === initialMarketId);
+  const initialDirection = initial?.direction ?? "BUY";
+  const initialLevels = initialInstrument ? sampleLevels(initialInstrument, initialDirection) : null;
+  const [marketId, setMarketId] = useState(initialMarketId);
   const filteredInstruments = useMemo(
     () => instruments.filter((i) => i.marketId === marketId),
     [instruments, marketId]
   );
 
   const [instrumentId, setInstrumentId] = useState(
-    initial?.instrumentId ?? filteredInstruments[0]?.id ?? ""
+    initial?.instrumentId ?? initialInstrument?.id ?? filteredInstruments[0]?.id ?? ""
   );
-  const [direction, setDirection] = useState<Direction>(initial?.direction ?? "BUY");
+  const [direction, setDirection] = useState<Direction>(initialDirection);
   const [accessTier, setAccessTier] = useState<AccessTier>(initial?.accessTier ?? "FREE");
   const [entryType, setEntryType] = useState<EntryType>(initial?.entryType ?? "MARKET");
-  const [entryPrice, setEntryPrice] = useState(initial?.entryPrice ?? "1.0850");
+  const [entryPrice, setEntryPrice] = useState(initial?.entryPrice ?? initialLevels?.entry ?? "1.0850");
   const [entryPriceHigh, setEntryPriceHigh] = useState(initial?.entryPriceHigh ?? "");
-  const [stopLoss, setStopLoss] = useState(initial?.stopLoss ?? "1.0800");
-  const [tp1, setTp1] = useState(initial?.tp1 ?? "1.0920");
+  const [stopLoss, setStopLoss] = useState(initial?.stopLoss ?? initialLevels?.stop ?? "1.0800");
+  const [tp1, setTp1] = useState(initial?.tp1 ?? initialLevels?.target ?? "1.0920");
   const [tp2, setTp2] = useState(initial?.tp2 ?? "");
   const [tp3, setTp3] = useState(initial?.tp3 ?? "");
   const [timeframe, setTimeframe] = useState(initial?.timeframe ?? "4H");
   const [analysis, setAnalysis] = useState(initial?.analysis ?? "");
+  const [reason, setReason] = useState(initial?.reason ?? "");
+  const [isBacktested, setIsBacktested] = useState(initial?.isBacktested ?? false);
   const [overrideReason, setOverrideReason] = useState(initial?.overrideReason ?? "");
   const [changeNote, setChangeNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +128,17 @@ export function SignalForm({
   const activeInstrument =
     instruments.find((i) => i.id === instrumentId) ?? filteredInstruments[0];
   const activeMarket = markets.find((m) => m.id === marketId);
+
+  function applySampleLevels(instrument: InstrumentOption, market: Market) {
+    if (mode !== "create") return;
+    const levels = sampleLevels({ ...instrument, marketCode: market }, direction);
+    setEntryPrice(levels.entry);
+    setEntryPriceHigh("");
+    setStopLoss(levels.stop);
+    setTp1(levels.target);
+    setTp2("");
+    setTp3("");
+  }
 
   const previewChartInput = useMemo(() => {
     const ep = parseFloat(entryPrice) || 1;
@@ -140,6 +193,8 @@ export function SignalForm({
       stopLoss: stopLoss.trim(),
       timeframe: timeframe.trim(),
       analysis: analysis.trim() || null,
+      reason: reason.trim() || null,
+      isBacktested,
       overrideReason: overrideReason.trim() || null,
       targets,
       ...(mode === "edit" ? { changeNote } : {}),
@@ -173,8 +228,8 @@ export function SignalForm({
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-      <GlassCard level={2} className="xl:col-span-6 p-6">
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <GlassCard level={2} className="min-w-0 xl:col-span-7 p-4 sm:p-6">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <GlassSelect
               label="Market"
@@ -183,14 +238,22 @@ export function SignalForm({
                 const nextM = e.target.value;
                 setMarketId(nextM);
                 const firstInst = instruments.find((i) => i.marketId === nextM);
-                if (firstInst) setInstrumentId(firstInst.id);
+                if (firstInst) {
+                  setInstrumentId(firstInst.id);
+                  const nextMarket = markets.find((item) => item.id === nextM);
+                  if (nextMarket) applySampleLevels(firstInst, nextMarket.code);
+                }
               }}
               options={markets.map((m) => ({ value: m.id, label: m.name }))}
             />
             <GlassSelect
               label="Instrument"
               value={activeInstrument?.id ?? instrumentId}
-              onChange={(e) => setInstrumentId(e.target.value)}
+              onChange={(e) => {
+                setInstrumentId(e.target.value);
+                const nextInstrument = instruments.find((item) => item.id === e.target.value);
+                if (nextInstrument) applySampleLevels(nextInstrument, nextInstrument.marketCode);
+              }}
               options={filteredInstruments.map((i) => ({
                 value: i.id,
                 label: `${i.symbol} — ${i.name}`,
@@ -282,6 +345,22 @@ export function SignalForm({
             placeholder="Structure, key liquidity levels, and invalidation context..."
           />
 
+          <div className="space-y-1.5">
+            <GlassTextarea
+              label="Signal Reason (optional, max 280 characters)"
+              value={reason}
+              onChange={(event) => setReason(event.target.value.slice(0, 280))}
+              maxLength={280}
+              placeholder="One concise line explaining the setup thesis."
+            />
+            <p className="text-xs text-[#AAB6C7]">{reason.length}/280</p>
+          </div>
+
+          <label className="flex items-start gap-2 text-sm text-[#AAB6C7]">
+            <input type="checkbox" checked={isBacktested} onChange={(event) => setIsBacktested(event.target.checked)} className="mt-1 accent-[#D6B46A]" />
+            Mark this signal as backtested data (excluded from live performance by default).
+          </label>
+
           <GlassInput
             label="Override Reason (only if bypassing direction rules)"
             value={overrideReason}
@@ -312,11 +391,12 @@ export function SignalForm({
         </form>
       </GlassCard>
 
-      <div className="xl:col-span-6 space-y-3">
+      <div className="min-w-0 space-y-3 xl:col-span-5 xl:sticky xl:top-24 xl:self-start">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#AAB6C7]">
           Live Setup Illustration Preview
         </p>
-        <SignalSetupChart input={previewChartInput} />
+        <p className="text-xs text-[#AAB6C7]/75">Illustrative candlesticks from these levels; confirm current pricing before publishing.</p>
+        <CandlestickSetupPreview input={previewChartInput} />
       </div>
     </div>
   );

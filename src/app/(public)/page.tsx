@@ -1,38 +1,14 @@
 import React from "react";
 import Link from "next/link";
-import { HeroOrb, SiriOrb } from "@/components/brand/SiriOrb";
 import { GlassCard } from "@/components/ui/GlassCard";
-import {
-  AccessBadge,
-  DirectionBadge,
-  MarketBadge,
-  SignalStatusBadge,
-} from "@/components/ui/Badges";
-import { SignalSetupChart } from "@/components/signals/SignalSetupChart";
+import { AccessBadge, MarketBadge, SignalStatusBadge } from "@/components/ui/Badges";
+import { CandlestickSetupPreview } from "@/components/signals/CandlestickSetupPreview";
 import type { ChartInput } from "@/types";
+import { getPublicProPricing } from "@/lib/plans/public-pricing";
+import { formatNgn } from "@/lib/payments/paystack";
+import { getPerformanceStats } from "@/lib/performance/stats";
 
-const SAMPLE_HERO_SIGNALS = [
-  {
-    instrument: "EUR/USD",
-    market: "FOREX" as const,
-    direction: "BUY" as const,
-    tier: "FREE" as const,
-    timeframe: "4H",
-    entry: "1.0850",
-    sl: "1.0800",
-    tp1: "1.0920",
-  },
-  {
-    instrument: "BTC/USDT",
-    market: "CRYPTO" as const,
-    direction: "SELL" as const,
-    tier: "PRO" as const,
-    timeframe: "1H",
-    entry: "65,400",
-    sl: "66,800",
-    tp1: "63,200",
-  },
-];
+export const dynamic = "force-dynamic";
 
 const SAMPLE_CHART_INPUT: ChartInput = {
   instrument: "EURUSD",
@@ -135,9 +111,23 @@ const HOME_FAQS = [
     q: "How does Pro membership billing work?",
     a: "Pro is billed in NGN as a one-time payment through Paystack for a fixed duration. There are no automatic recurring charges.",
   },
+  {
+    q: "Will every signal be profitable?",
+    a: "No. Setups can lose, and past results do not predict future outcomes. Review the stop level and manage your own risk.",
+  },
+  {
+    q: "How are results tracked?",
+    a: "Closed signals record the exit outcome and result in R-multiples. Wins and losses remain in the public history.",
+  },
+  {
+    q: "How do I cancel Pro?",
+    a: "Pro is a one-time payment with no automatic renewal. Access ends when the purchased period expires.",
+  },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [proPricing, performance] = await Promise.all([getPublicProPricing(), getPerformanceStats()]);
+  const averageR = performance.averageR === null ? "—" : `${performance.averageR > 0 ? "+" : ""}${performance.averageR.toFixed(1)}R`;
   return (
     <div className="pb-12">
       {/* ── 1. HERO ──────────────────────────────────────────────── */}
@@ -183,56 +173,13 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Right Siri Orb + Floating Signal Previews */}
-            <div className="lg:col-span-5 relative flex flex-col items-center justify-center min-h-[380px]">
-              <HeroOrb className="scale-90 sm:scale-100" />
-
-              {/* Floating Translucent Signal Preview Panels */}
-              <div className="w-full max-w-sm space-y-3 mt-4 lg:mt-0 lg:absolute lg:-bottom-6 lg:inset-x-0 lg:mx-auto">
-                {SAMPLE_HERO_SIGNALS.map((sig) => (
-                  <GlassCard
-                    key={sig.instrument}
-                    level={2}
-                    className="p-3.5 backdrop-blur-2xl"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-[#F4F6FA]">
-                          {sig.instrument}
-                        </span>
-                        <MarketBadge market={sig.market} />
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <DirectionBadge direction={sig.direction} />
-                        <AccessBadge tier={sig.tier} />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
-                      <div>
-                        <span className="text-[#AAB6C7] block">Entry</span>
-                        <span className="text-[#4A9EFF] font-semibold">
-                          {sig.tier === "PRO" ? "Pro Only" : sig.entry}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[#AAB6C7] block">Stop Loss</span>
-                        <span className="text-[#DC6868] font-semibold">
-                          {sig.tier === "PRO" ? "Locked" : sig.sl}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[#AAB6C7] block">TP1 ({sig.timeframe})</span>
-                        <span className="text-[#16A36A] font-semibold">
-                          {sig.tier === "PRO" ? "Locked" : sig.tp1}
-                        </span>
-                      </div>
-                    </div>
-                  </GlassCard>
-                ))}
-                <p className="text-[11px] text-center text-[#AAB6C7]/70">
-                  Illustrative sample preview — not live market data
-                </p>
+            <div className="lg:col-span-5 min-w-0">
+              <div className="mb-3 flex items-center justify-between gap-2 px-1">
+                <span className="text-xs font-semibold text-[#F4F6FA]">EUR/USD <span className="text-[#AAB6C7]">? BUY setup</span></span>
+                <span className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[10px] text-[#AAB6C7]">4H ? ILLUSTRATION</span>
               </div>
+              <CandlestickSetupPreview input={SAMPLE_CHART_INPUT} />
+              <p className="mt-2 text-center text-[11px] text-[#AAB6C7]/75">Entry, invalidation and targets at a glance ? Not live market data</p>
             </div>
           </div>
         </div>
@@ -277,7 +224,7 @@ export default function HomePage() {
             </div>
 
             <div className="lg:col-span-7">
-              <SignalSetupChart input={SAMPLE_CHART_INPUT} />
+              <CandlestickSetupPreview input={SAMPLE_CHART_INPUT} />
             </div>
           </div>
         </div>
@@ -425,8 +372,8 @@ export default function HomePage() {
                   <AccessBadge tier="PRO" />
                 </div>
                 <p className="text-3xl font-bold text-gradient-gold tabular-nums mb-2">
-                  ₦15,000
-                  <span className="text-sm font-normal text-[#AAB6C7]"> / 30 days</span>
+                  {proPricing ? formatNgn(proPricing.priceKobo) : "See current pricing"}
+                  {proPricing && <span className="text-sm font-normal text-[#AAB6C7]"> / {proPricing.durationDays} days</span>}
                 </p>
                 <p className="text-sm text-[#AAB6C7] mb-6">
                   Full access to all Pro setups, priority alerts, and extended history.
@@ -475,6 +422,26 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section aria-labelledby="live-performance-title" className="py-14">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <GlassCard level={2} className="space-y-5 border border-white/10 p-6 sm:p-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-widest text-[#D6B46A]">Measured in R</span>
+                <h2 id="live-performance-title" className="mt-1 text-2xl font-bold text-[#F4F6FA]">Live signal performance</h2>
+                <p className="mt-1 text-sm text-[#AAB6C7]">Closed live signals from the public results ledger.</p>
+              </div>
+              <Link href="/performance" className="text-sm font-semibold text-[#8FC7B8] hover:text-white">View performance →</Link>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3"><p className="text-xs text-[#AAB6C7]">Win rate</p><p className="mt-1 text-lg font-bold tabular-nums text-[#F4F6FA]">{performance.winRate === null ? "—" : `${performance.winRate.toFixed(1)}%`}</p></div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3"><p className="text-xs text-[#AAB6C7]">Signals tracked</p><p className="mt-1 text-lg font-bold tabular-nums text-[#F4F6FA]">{performance.total}</p></div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3"><p className="text-xs text-[#AAB6C7]">Average R</p><p className="mt-1 text-lg font-bold tabular-nums text-[#F4F6FA]">{averageR}</p></div>
+            </div>
+          </GlassCard>
+        </div>
+      </section>
+
       {/* ── 7. FAQ PREVIEW ───────────────────────────────────────── */}
       <section className="py-16">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
@@ -517,9 +484,6 @@ export default function HomePage() {
             level={2}
             className="p-8 sm:p-12 text-center relative overflow-hidden"
           >
-            <div className="flex justify-center mb-6">
-              <SiriOrb size={84} intensity={0.7} animated />
-            </div>
             <h2 className="text-2xl sm:text-4xl font-bold text-[#F4F6FA] mb-3">
               Ready for clearer market setups?
             </h2>
@@ -544,6 +508,7 @@ export default function HomePage() {
           </GlassCard>
         </div>
       </section>
+      <p className="mx-auto max-w-3xl px-4 text-center text-xs leading-relaxed text-[#AAB6C7]/70">Trading Forex, cryptocurrency and stocks involves risk, including possible loss of capital. TRADElyx signals are informational and educational, not financial advice.</p>
     </div>
   );
 }

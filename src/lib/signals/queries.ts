@@ -1,7 +1,7 @@
 // Tradelyx — Signal queries (server-side, entitlement-aware)
 
 import { prisma } from "@/lib/db/client";
-import { getAccessibleTiers, stripProSignalPayload } from "@/lib/auth/entitlement";
+import { getAccessibleTiers } from "@/lib/auth/entitlement";
 import type { SignalSummary } from "@/types";
 
 interface GetSignalsOptions {
@@ -20,10 +20,11 @@ interface GetSignalsOptions {
 export async function getSignalsForUser(options: GetSignalsOptions) {
   const { userId, market, status = "ACTIVE", limit = 20, offset = 0 } = options;
   const accessibleTiers = await getAccessibleTiers(userId);
+  const closedStatuses = ["TP1_HIT", "TP2_HIT", "TP3_HIT", "SL_HIT", "CLOSED_MANUAL", "COMPLETED"] as const;
 
   const signals = await prisma.signal.findMany({
     where: {
-      status: status as "ACTIVE" | "COMPLETED" | "CANCELLED",
+      status: status === "CLOSED" || status === "COMPLETED" ? { in: [...closedStatuses] } : status as "DRAFT" | "ACTIVE" | "CANCELLED",
       ...(market
         ? { market: { code: market as "FOREX" | "CRYPTO" | "STOCKS" } }
         : {}),
@@ -43,26 +44,29 @@ export async function getSignalsForUser(options: GetSignalsOptions) {
       signal.accessTier === "PRO" && !accessibleTiers.includes("PRO");
 
     if (isProLocked) {
+      const firstTarget = signal.targets.find((target) => target.level === 1);
+      const risk = Math.abs(Number(signal.entryPrice) - Number(signal.stopLoss));
+      const reward = firstTarget ? Math.abs(Number(firstTarget.price) - Number(signal.entryPrice)) : 0;
       return {
-        ...stripProSignalPayload({
-          id: signal.id,
-          market: signal.market.code,
-          instrument: signal.instrument.symbol,
-          instrumentName: signal.instrument.name,
-          direction: signal.direction,
-          accessTier: signal.accessTier,
-          entryType: signal.entryType,
-          entryPrice: signal.entryPrice.toString(),
-          entryPriceHigh: signal.entryPriceHigh?.toString() ?? null,
-          stopLoss: signal.stopLoss.toString(),
-          timeframe: signal.timeframe,
-          status: signal.status,
-          outcome: signal.outcome,
-          publishedAt: signal.publishedAt,
-          updatedAt: signal.updatedAt,
-          targets: [],
-          analysis: null,
-        }),
+        id: signal.id,
+        market: signal.market.code,
+        instrument: signal.instrument.symbol,
+        instrumentName: signal.instrument.name,
+        direction: signal.direction,
+        accessTier: signal.accessTier,
+        entryType: signal.entryType,
+        timeframe: signal.timeframe,
+        status: signal.status,
+        outcome: signal.outcome,
+        isBacktested: signal.isBacktested,
+        closedAt: signal.closedAt,
+        resultR: signal.resultR?.toString() ?? null,
+        riskRewardRatio: risk > 0 && reward > 0 ? Number((reward / risk).toFixed(4)) : null,
+        publishedAt: signal.publishedAt,
+        createdAt: signal.createdAt,
+        updatedAt: signal.updatedAt,
+        pipDecimal: signal.instrument.pipDecimal,
+        targets: [],
         isLocked: true as const,
       };
     }
@@ -81,8 +85,20 @@ export async function getSignalsForUser(options: GetSignalsOptions) {
       timeframe: signal.timeframe,
       status: signal.status,
       outcome: signal.outcome,
+      reason: signal.reason,
+      isBacktested: signal.isBacktested,
+      closedAt: signal.closedAt,
+      resultR: signal.resultR?.toString() ?? null,
+      riskRewardRatio: (() => {
+        const firstTarget = signal.targets.find((target) => target.level === 1);
+        const risk = Math.abs(Number(signal.entryPrice) - Number(signal.stopLoss));
+        const reward = firstTarget ? Math.abs(Number(firstTarget.price) - Number(signal.entryPrice)) : 0;
+        return risk > 0 && reward > 0 ? Number((reward / risk).toFixed(4)) : null;
+      })(),
       publishedAt: signal.publishedAt,
+      createdAt: signal.createdAt,
       updatedAt: signal.updatedAt,
+      pipDecimal: signal.instrument.pipDecimal,
       targets: signal.targets.map((t) => ({
         level: t.level,
         price: t.price.toString(),
@@ -124,7 +140,7 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
   if (!signal) return null;
 
   const isProLocked =
-    signal.accessTier === "PRO" && !accessibleTiers.includes("PRO");
+    signal.status === "ACTIVE" && signal.accessTier === "PRO" && !accessibleTiers.includes("PRO");
 
   if (isProLocked) {
     return {
@@ -138,7 +154,11 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
       timeframe: signal.timeframe,
       status: signal.status,
       outcome: signal.outcome,
+      isBacktested: signal.isBacktested,
+      closedAt: signal.closedAt,
+      resultR: signal.resultR?.toString() ?? null,
       publishedAt: signal.publishedAt,
+      createdAt: signal.createdAt,
       updatedAt: signal.updatedAt,
       isLocked: true as const,
       // Protected fields strictly omitted/null:
@@ -171,7 +191,12 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
     analysis: signal.analysis,
     status: signal.status,
     outcome: signal.outcome,
+    reason: signal.reason,
+    isBacktested: signal.isBacktested,
+    closedAt: signal.closedAt,
+    resultR: signal.resultR?.toString() ?? null,
     publishedAt: signal.publishedAt,
+    createdAt: signal.createdAt,
     updatedAt: signal.updatedAt,
     completedAt: signal.completedAt,
     cancelledAt: signal.cancelledAt,
