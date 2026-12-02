@@ -65,6 +65,7 @@ interface SignalFormProps {
   instruments: InstrumentOption[];
   mode: "create" | "edit";
   signalId?: string;
+  requireChangeNote?: boolean;
   initial?: {
     marketId: string;
     instrumentId: string;
@@ -90,6 +91,7 @@ export function SignalForm({
   instruments,
   mode,
   signalId,
+  requireChangeNote = false,
   initial,
 }: SignalFormProps) {
   const router = useRouter();
@@ -369,10 +371,11 @@ export function SignalForm({
 
           {mode === "edit" && (
             <GlassInput
-              label="Revision Change Note"
+              label={requireChangeNote ? "Revision Change Note (required)" : "Revision Change Note"}
               value={changeNote}
               onChange={(e) => setChangeNote(e.target.value)}
               placeholder="e.g. Adjusted stop loss to breakeven"
+              required={requireChangeNote}
             />
           )}
 

@@ -1,10 +1,10 @@
 import React from "react";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { GlassCard } from "@/components/ui/GlassCard";
 
 export default async function AdminContentPage() {
-  await requireAdmin();
+  await requireAdminPermission("CONTENT_MANAGE");
 
   const settings = await prisma.platformSetting.findMany({
     orderBy: { key: "asc" },

@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { hasProAccess } from "@/lib/auth/entitlement";
 import { prisma } from "@/lib/db/client";
 import { formatNgn } from "@/lib/payments/paystack";
+import { formatRegionalDate } from "@/lib/regions";
 import { GlassCard, GlassPanel } from "@/components/ui/GlassCard";
 import { AccessBadge } from "@/components/ui/Badges";
 import { UpgradeProButton } from "@/components/dashboard/UpgradeProButton";
@@ -60,7 +61,7 @@ export default async function SubscriptionPage() {
             <p className="text-sm text-[#AAB6C7]">
               Active until{" "}
               <strong className="text-[#F4F6FA]">
-                {new Date(activeSub.expiresAt).toLocaleDateString("en-NG", {
+                {formatRegionalDate(activeSub.expiresAt, {
                   dateStyle: "long",
                 })}
               </strong>{" "}
@@ -121,7 +122,7 @@ export default async function SubscriptionPage() {
                     {p.paystackReference}
                   </p>
                   <p className="text-xs text-[#AAB6C7]">
-                    {new Date(p.createdAt).toLocaleString("en-NG")}
+                    {formatRegionalDate(p.createdAt, { dateStyle: "medium", timeStyle: "short" })}
                   </p>
                 </div>
                 <div className="text-right">

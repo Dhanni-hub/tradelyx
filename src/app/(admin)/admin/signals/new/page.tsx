@@ -1,10 +1,10 @@
 import React from "react";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { SignalForm } from "@/components/admin/SignalForm";
 
 export default async function NewSignalPage() {
-  await requireAdmin();
+  await requireAdminPermission("signals.create");
 
   const [markets, instruments] = await Promise.all([
     prisma.market.findMany({

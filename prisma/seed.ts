@@ -17,6 +17,19 @@ const PERMISSIONS = [
   { code: "PAYMENTS_READ", description: "View payment records" },
   { code: "CONTENT_MANAGE", description: "Edit website content" },
   { code: "NOTIFICATIONS_SEND", description: "Send notifications to users" },
+  { code: "signals.read", description: "View published and assigned signals" },
+  { code: "signals.create", description: "Create signal drafts" },
+  { code: "signals.edit_own", description: "Edit own draft or returned signals" },
+  { code: "signals.edit_any", description: "Edit any non-final signal" },
+  { code: "signals.submit_review", description: "Submit signals for review" },
+  { code: "signals.review", description: "Return or reject submitted signals" },
+  { code: "signals.approve", description: "Approve signals for publication" },
+  { code: "signals.publish", description: "Publish approved signals" },
+  { code: "signals.cancel", description: "Cancel non-final or active signals" },
+  { code: "analysts.manage", description: "Manage analyst profiles and team access" },
+  { code: "performance.view", description: "View signal performance records" },
+  { code: "administrators.manage", description: "Manage delegated administrators" },
+  { code: "audit_logs.view", description: "View immutable audit records" },
 ];
 
 const MARKETS = [

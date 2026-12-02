@@ -11,6 +11,7 @@ interface AdminRow {
   email: string;
   name: string | null;
   role: string;
+  teamRole: string | null;
   isActive: boolean;
   permissions: string[];
 }
@@ -27,6 +28,7 @@ export function AdminManagerClient({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [selected, setSelected] = useState<string[]>(["SIGNALS_READ"]);
+  const [teamRole, setTeamRole] = useState("REVIEWER");
   const [msg, setMsg] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -49,6 +51,7 @@ export function AdminManagerClient({
           email,
           password,
           permissionCodes: selected,
+          teamRole,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; promoted?: boolean };
@@ -104,6 +107,8 @@ export function AdminManagerClient({
             />
           </div>
 
+          <label className="grid max-w-sm gap-1 text-xs text-[#AAB6C7]">Team role<select value={teamRole} onChange={(event) => setTeamRole(event.target.value)} className="rounded-xl border border-white/10 bg-[#111216] px-3 py-2.5 text-sm text-white"><option value="REVIEWER">Reviewer</option><option value="PUBLISHER">Publisher</option></select></label>
+
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#AAB6C7] mb-2">
               Least-Privilege Permissions
@@ -143,7 +148,7 @@ export function AdminManagerClient({
             <div>
               <p className="text-sm font-semibold text-[#F4F6FA]">
                 {a.name ?? a.email}{" "}
-                <span className="text-xs text-[#D6B46A] ml-2">{a.role}</span>
+                <span className="text-xs text-[#D6B46A] ml-2">{a.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : a.teamRole?.replaceAll("_", " ") ?? "ADMIN"}</span>
               </p>
               <p className="text-xs text-[#AAB6C7]">{a.email}</p>
               <p className="text-[11px] text-[#AAB6C7] mt-1">

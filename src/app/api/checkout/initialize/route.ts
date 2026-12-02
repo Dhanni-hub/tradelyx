@@ -5,6 +5,7 @@ import { getApiUser } from "@/lib/auth/session";
 import { paystackInitialize } from "@/lib/payments/paystack";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { audit } from "@/lib/audit/log";
+import { BILLING_CURRENCY } from "@/lib/regions";
 
 export async function POST(request: Request) {
   const user = await getApiUser();
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
       userId: user.id,
       paystackReference: reference,
       amountKobo,
-      currency: "NGN",
+      currency: BILLING_CURRENCY,
       status: "PENDING",
       paystackData: {
         planId: plan.id,

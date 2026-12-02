@@ -20,12 +20,29 @@ export function AdminSignalActions({
 
   async function handlePublish() {
     setLoading(true);
+    setError(null);
     try {
-      await fetch(`/api/admin/signals/${signalId}/publish`, { method: "POST" });
+      const response = await fetch(`/api/admin/signals/${signalId}/publish`, { method: "POST" });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) { setError(result.error ?? "Could not publish signal."); return; }
       router.refresh();
+    } catch { setError("Network error while publishing signal.");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function workflowAction(action: "SUBMIT" | "APPROVE" | "REJECT" | "RETURN") {
+    const reason = action === "REJECT" || action === "RETURN" ? window.prompt("Enter the reason (recorded in signal history):") : undefined;
+    if ((action === "REJECT" || action === "RETURN") && !reason?.trim()) return;
+    setLoading(true); setError(null);
+    try {
+      const response = await fetch(`/api/admin/signals/${signalId}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...(reason ? { reason } : {}) }) });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) { setError(result.error ?? "Could not update review status."); return; }
+      router.refresh();
+    } catch { setError("Network error while updating signal review."); }
+    finally { setLoading(false); }
   }
 
   async function handleComplete(outcome: string, exitPrice?: number) {
@@ -79,16 +96,22 @@ export function AdminSignalActions({
 
   return (
     <div className="flex flex-wrap gap-1.5">
-      {status === "DRAFT" && (
+      {(status === "DRAFT" || status === "RETURNED_FOR_CORRECTION") && (
         <GlassButton
           size="sm"
-          variant="primary"
-          onClick={handlePublish}
+          variant="secondary"
+          onClick={() => workflowAction("SUBMIT")}
           loading={loading}
         >
-          Publish
+          Submit for review
         </GlassButton>
       )}
+      {status === "SUBMITTED_FOR_REVIEW" && <>
+        <GlassButton size="sm" variant="secondary" onClick={() => workflowAction("RETURN")} loading={loading}>Return</GlassButton>
+        <GlassButton size="sm" variant="danger" onClick={() => workflowAction("REJECT")} loading={loading}>Reject</GlassButton>
+        <GlassButton size="sm" variant="primary" onClick={() => workflowAction("APPROVE")} loading={loading}>Approve</GlassButton>
+      </>}
+      {status === "APPROVED" && <GlassButton size="sm" variant="primary" onClick={handlePublish} loading={loading}>Publish approved</GlassButton>}
       {status === "ACTIVE" && (
         <>
           {targetLevels.map((level) => <GlassButton key={level} size="sm" variant="secondary" onClick={() => handleComplete(`TP${level}`)} loading={loading}>Hit TP{level}</GlassButton>)}
@@ -104,7 +127,7 @@ export function AdminSignalActions({
         </>
       )}
       {error && <p role="alert" className="basis-full text-xs text-[#F08080]">{error}</p>}
-      {(status === "DRAFT" || status === "ACTIVE") && (
+      {(["DRAFT", "RETURNED_FOR_CORRECTION", "SUBMITTED_FOR_REVIEW", "APPROVED", "ACTIVE"] as SignalStatus[]).includes(status) && (
         <GlassButton
           size="sm"
           variant="danger"

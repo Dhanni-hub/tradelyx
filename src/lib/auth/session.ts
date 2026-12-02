@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { generateSecureToken } from "@/lib/auth/crypto";
-import type { PermissionCode, SessionUser } from "@/types";
+import { PERMISSIONS, type PermissionCode, type SessionUser } from "@/types";
 
 export const SESSION_COOKIE_NAME = "tradelyx_session";
 const SESSION_DURATION_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
@@ -69,6 +69,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
           role: true,
           avatarUrl: true,
           isActive: true,
+          teamRole: true,
         },
       },
     },
@@ -84,6 +85,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     name: session.user.name,
     role: session.user.role,
     avatarUrl: session.user.avatarUrl,
+    teamRole: session.user.teamRole,
   };
 }
 
@@ -119,6 +121,12 @@ export async function requireSuperAdmin(): Promise<SessionUser> {
   return user;
 }
 
+export async function requireAdminPermission(permissionCode: PermissionCode | string): Promise<SessionUser> {
+  const user = await requireAdmin();
+  if (!(await hasPermission(user.id, permissionCode))) redirect("/dashboard");
+  return user;
+}
+
 /** Check if an admin user holds a specific permission (Super Admin holds all) */
 export async function hasPermission(
   userId: string,
@@ -133,15 +141,38 @@ export async function hasPermission(
   if (user.role === "SUPER_ADMIN") return true;
   if (user.role !== "ADMIN") return false;
 
+  const aliases: Record<string, string[]> = {
+    "signals.read": ["SIGNALS_READ"],
+    "signals.create": ["SIGNALS_CREATE"],
+    "signals.edit_any": ["SIGNALS_UPDATE"],
+    "signals.publish": ["SIGNALS_PUBLISH"],
+    "signals.cancel": ["SIGNALS_PUBLISH"],
+    "signals.approve": ["SIGNALS_PUBLISH"],
+    "signals.review": ["SIGNALS_PUBLISH"],
+    "signals.submit_review": ["SIGNALS_CREATE", "SIGNALS_UPDATE"],
+    "performance.view": ["SIGNALS_READ"],
+  };
+  const codes = [permissionCode as string, ...(aliases[permissionCode as string] ?? [])];
   const perm = await prisma.adminPermission.findFirst({
     where: {
       userId,
       revokedAt: null,
-      permission: { code: permissionCode },
+      permission: { code: { in: codes } },
     },
   });
 
   return perm !== null;
+}
+
+export async function getUserPermissionCodes(userId: string): Promise<string[]> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } });
+  if (!user?.isActive) return [];
+  if (user.role === "SUPER_ADMIN") return Object.keys(PERMISSIONS);
+  const grants = await prisma.adminPermission.findMany({
+    where: { userId, revokedAt: null },
+    select: { permission: { select: { code: true } } },
+  });
+  return grants.map((grant) => grant.permission.code);
 }
 
 /** Require a specific permission for an admin action */

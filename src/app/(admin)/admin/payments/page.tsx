@@ -1,11 +1,12 @@
 import React from "react";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { formatNgn } from "@/lib/payments/paystack";
+import { formatRegionalDate } from "@/lib/regions";
 import { GlassCard } from "@/components/ui/GlassCard";
 
 export default async function AdminPaymentsPage() {
-  await requireAdmin();
+  await requireAdminPermission("PAYMENTS_READ");
 
   const payments = await prisma.payment.findMany({
     include: { user: { select: { email: true } } },
@@ -56,7 +57,7 @@ export default async function AdminPaymentsPage() {
                   </td>
                   <td className="px-4 py-3 text-xs text-[#F4F6FA]">{p.status}</td>
                   <td className="px-4 py-3 text-xs text-[#AAB6C7]">
-                    {new Date(p.createdAt).toLocaleString("en-NG")}
+                    {formatRegionalDate(p.createdAt, { dateStyle: "medium", timeStyle: "short" })}
                   </td>
                 </tr>
               ))

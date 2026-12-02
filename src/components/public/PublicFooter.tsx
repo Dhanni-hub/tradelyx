@@ -4,7 +4,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { RiskDisclosure } from "@/components/ui/RiskDisclosure";
 import { WhatsAppSupportLink } from "@/components/public/WhatsAppSupportLink";
 
-export function PublicFooter() {
+export function PublicFooter({ isAuthenticated = false }: { isAuthenticated?: boolean }) {
   return (
     <footer className="mt-24 border-t border-white/8 bg-black/20 backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
@@ -14,7 +14,7 @@ export function PublicFooter() {
 
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-4">
-            <BrandLogo size="default" />
+            <BrandLogo size="default" href={isAuthenticated ? "/dashboard" : "/"} />
             <p className="text-sm text-[#AAB6C7] leading-relaxed max-w-xs">
               See the Signal. Know the Move. Structured Forex, Crypto, and Stock
               signal setups designed for clarity and disciplined decision-making.

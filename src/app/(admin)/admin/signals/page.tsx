@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { GlassCard } from "@/components/ui/GlassCard";
 import {
@@ -13,7 +13,7 @@ import { AdminSignalActions } from "@/components/admin/AdminSignalActions";
 import { formatSignalPrice } from "@/lib/signals/format-price";
 
 export default async function AdminSignalsPage() {
-  await requireAdmin();
+  await requireAdminPermission("signals.read");
 
   const signals = await prisma.signal.findMany({
     include: {

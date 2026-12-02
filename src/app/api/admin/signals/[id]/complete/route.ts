@@ -25,7 +25,7 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!(await hasPermission(user.id, "SIGNALS_PUBLISH"))) {
+  if (!(await hasPermission(user.id, "signals.publish"))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

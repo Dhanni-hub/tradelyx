@@ -6,7 +6,8 @@ export type AccessTier = "FREE" | "PRO";
 export type Market = "FOREX" | "CRYPTO" | "STOCKS";
 export type Direction = "BUY" | "SELL";
 export type EntryType = "MARKET" | "LIMIT";
-export type SignalStatus = "DRAFT" | "ACTIVE" | "TP1_HIT" | "TP2_HIT" | "TP3_HIT" | "SL_HIT" | "CLOSED_MANUAL" | "COMPLETED" | "CANCELLED";
+export type SignalStatus = "DRAFT" | "SUBMITTED_FOR_REVIEW" | "RETURNED_FOR_CORRECTION" | "REJECTED" | "APPROVED" | "ACTIVE" | "TP1_HIT" | "TP2_HIT" | "TP3_HIT" | "SL_HIT" | "CLOSED_MANUAL" | "COMPLETED" | "CANCELLED";
+export type TeamRole = "ANALYST" | "SENIOR_ANALYST" | "REVIEWER" | "PUBLISHER";
 export type SignalOutcome =
   | "TP1"
   | "TP2"
@@ -31,6 +32,19 @@ export type PaymentStatus =
 
 // ─── Permission codes ──────────────────────────────────────────
 export const PERMISSIONS = {
+  "signals.read": "signals.read",
+  "signals.create": "signals.create",
+  "signals.edit_own": "signals.edit_own",
+  "signals.edit_any": "signals.edit_any",
+  "signals.submit_review": "signals.submit_review",
+  "signals.review": "signals.review",
+  "signals.approve": "signals.approve",
+  "signals.publish": "signals.publish",
+  "signals.cancel": "signals.cancel",
+  "analysts.manage": "analysts.manage",
+  "performance.view": "performance.view",
+  "administrators.manage": "administrators.manage",
+  "audit_logs.view": "audit_logs.view",
   SIGNALS_READ: "SIGNALS_READ",
   SIGNALS_CREATE: "SIGNALS_CREATE",
   SIGNALS_UPDATE: "SIGNALS_UPDATE",
@@ -53,6 +67,7 @@ export interface SessionUser {
   name: string | null;
   role: Role;
   avatarUrl: string | null;
+  teamRole?: TeamRole | null;
 }
 
 // ─── Signal ───────────────────────────────────────────────────
@@ -96,6 +111,8 @@ export interface SignalDetail extends SignalSummary {
   cancelledAt: Date | null;
   revisionCount: number;
   latestChartSvg: string | null;
+  analyst?: { displayName: string; profileImageUrl: string | null; specialisation: string; biography: string | null } | null;
+  revisions?: { id: string; revisionNum: number; changeNote: string | null; createdAt: Date; authorName?: string | null }[];
 }
 
 // ─── Subscription ─────────────────────────────────────────────

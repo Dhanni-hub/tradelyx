@@ -55,7 +55,7 @@ export function MemberShell({
         <div className="glass-l2 rounded-2xl flex-1 flex flex-col p-4 justify-between">
           <div className="space-y-6">
             <div className="px-2 pt-1 flex items-center justify-between">
-              <BrandLogo size="default" />
+              <BrandLogo size="default" href="/dashboard" />
               <AccessBadge tier={isPro ? "PRO" : "FREE"} />
             </div>
 
@@ -120,7 +120,7 @@ export function MemberShell({
       {/* Mobile Compact Header */}
       <header className="md:hidden sticky top-0 z-30 px-4 pt-3">
         <div className="glass-l2 rounded-2xl px-4 py-2.5 flex items-center justify-between">
-          <BrandLogo size="sm" />
+          <BrandLogo size="sm" href="/dashboard" />
           <div className="flex items-center gap-2.5">
             <Link
               href="/notifications"

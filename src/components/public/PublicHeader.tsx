@@ -13,7 +13,7 @@ const NAV_LINKS = [
   { href: "/faq", label: "FAQ" },
 ];
 
-export function PublicHeader() {
+export function PublicHeader({ isAuthenticated = false }: { isAuthenticated?: boolean }) {
   const pathname = usePathname();
   const [openForPath, setOpenForPath] = useState<string | null>(null);
   const mobileOpen = openForPath === pathname;
@@ -30,7 +30,7 @@ export function PublicHeader() {
         aria-label="Primary navigation"
         className="mx-auto max-w-7xl glass-l2 rounded-2xl px-3 py-2.5 sm:px-6 sm:py-3 flex items-center justify-between"
       >
-        <BrandLogo size="default" />
+        <BrandLogo size="default" href={isAuthenticated ? "/dashboard" : "/"} />
 
         {/* Desktop Links */}
         <div className="hidden md:flex items-center gap-1">
@@ -55,17 +55,17 @@ export function PublicHeader() {
         {/* Desktop Auth Actions */}
         <div className="hidden md:flex items-center gap-3">
           <Link
-            href="/login"
+            href={isAuthenticated ? "/dashboard" : "/login"}
             className="px-4 py-2 rounded-xl text-sm font-medium text-[#AAB6C7] hover:text-[#F4F6FA] hover:bg-white/5 transition-colors"
           >
-            Login
+            {isAuthenticated ? "Dashboard" : "Login"}
           </Link>
-          <Link
+          {!isAuthenticated && <Link
             href="/register"
             className="glass-btn glass-btn-primary text-sm px-4 py-2 rounded-xl"
           >
             Get Started
-          </Link>
+          </Link>}
         </div>
 
         {/* Mobile Menu Toggle */}
@@ -107,7 +107,7 @@ export function PublicHeader() {
             className="absolute right-0 top-0 flex h-dvh w-[min(88vw,22rem)] flex-col gap-2 overflow-y-auto border-l border-white/10 bg-[#0B0B0D] p-5 pt-[max(1.25rem,env(safe-area-inset-top))] shadow-2xl"
           >
             <div className="mb-4 flex items-center justify-between">
-              <BrandLogo size="sm" />
+              <BrandLogo size="sm" href={isAuthenticated ? "/dashboard" : "/"} />
               <button type="button" onClick={() => setOpenForPath(null)} className="glass-l3 rounded-xl p-2 text-[#F4F6FA]" aria-label="Close navigation menu">
                 <span aria-hidden="true">×</span>
               </button>
@@ -132,19 +132,19 @@ export function PublicHeader() {
           <hr className="divider-glass my-2" />
           <div className="mt-auto flex flex-col gap-2 pb-[env(safe-area-inset-bottom)]">
             <Link
-              href="/login"
+              href={isAuthenticated ? "/dashboard" : "/login"}
               onClick={() => setOpenForPath(null)}
               className="glass-btn glass-btn-secondary text-sm py-2.5 text-center rounded-xl flex-1"
             >
-              Login
+              {isAuthenticated ? "Dashboard" : "Login"}
             </Link>
-            <Link
+            {!isAuthenticated && <Link
               href="/register"
               onClick={() => setOpenForPath(null)}
               className="glass-btn glass-btn-primary text-sm py-2.5 text-center rounded-xl flex-1"
             >
               Get Started
-            </Link>
+            </Link>}
           </div>
           </nav>
         </div>

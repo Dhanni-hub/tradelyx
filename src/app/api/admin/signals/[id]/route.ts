@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getApiUser, hasPermission } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/client";
 import { signalSchema } from "@/lib/signals/validation";
 import { updateSignal } from "@/lib/signals/service";
 import { getClientIp } from "@/lib/auth/rate-limit";
@@ -18,7 +19,11 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!(await hasPermission(user.id, "SIGNALS_UPDATE"))) {
+  const { id } = await context.params;
+  const existing = await prisma.signal.findUnique({ where: { id }, select: { authorId: true } });
+  const canEditAny = await hasPermission(user.id, "signals.edit_any");
+  const canEditOwn = existing?.authorId === user.id && await hasPermission(user.id, "signals.edit_own");
+  if (!existing || (!canEditAny && !canEditOwn)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -37,7 +42,6 @@ export async function PATCH(
     );
   }
 
-  const { id } = await context.params;
   try {
     const signal = await updateSignal(
       id,

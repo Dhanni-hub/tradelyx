@@ -8,21 +8,23 @@ import { NavIcon, type NavIconName } from "@/components/ui/NavIcon";
 import type { SessionUser } from "@/types";
 
 const ADMIN_NAV = [
-  { href: "/admin", label: "Overview", icon: "overview", exact: true },
-  { href: "/admin/signals", label: "Signals", icon: "signals" },
-  { href: "/admin/markets", label: "Markets", icon: "markets" },
-  { href: "/admin/plans", label: "Plans & Pricing", icon: "plans" },
-  { href: "/admin/subscribers", label: "Subscribers", icon: "subscribers" },
-  { href: "/admin/users", label: "Users", icon: "users" },
-  { href: "/admin/payments", label: "Payments", icon: "payments" },
-  { href: "/admin/notifications", label: "Notifications", icon: "notifications" },
-  { href: "/admin/content", label: "Website Content", icon: "content" },
+  { href: "/admin", label: "Overview", icon: "overview", exact: true, permission: "signals.read" },
+  { href: "/admin/signals", label: "Signals", icon: "signals", permission: "signals.read" },
+  { href: "/admin/review", label: "Review queue", permission: ["signals.review", "signals.approve"], icon: "signals" },
+  { href: "/admin/analysts", label: "Analysts", icon: "users", permission: "analysts.manage" },
+  { href: "/admin/markets", label: "Markets", icon: "markets", permission: "CONTENT_MANAGE" },
+  { href: "/admin/plans", label: "Plans & Pricing", icon: "plans", superOnly: true },
+  { href: "/admin/subscribers", label: "Subscribers", icon: "subscribers", permission: "SUBSCRIPTIONS_READ" },
+  { href: "/admin/users", label: "Users", icon: "users", permission: "USERS_READ" },
+  { href: "/admin/payments", label: "Payments", icon: "payments", permission: "PAYMENTS_READ" },
+  { href: "/admin/notifications", label: "Notifications", icon: "notifications", permission: "NOTIFICATIONS_SEND" },
+  { href: "/admin/content", label: "Website Content", icon: "content", permission: "CONTENT_MANAGE" },
   { href: "/admin/administrators", label: "Administrators", icon: "admins", superOnly: true },
-  { href: "/admin/audit-logs", label: "Audit Logs", icon: "audit" },
+  { href: "/admin/audit-logs", label: "Audit Logs", icon: "audit", permission: "audit_logs.view" },
   { href: "/admin/settings", label: "Settings", icon: "settings", superOnly: true },
 ];
 
-export function AdminSidebar({ user }: { user: SessionUser }) {
+export function AdminSidebar({ user, permissions = [] }: { user: SessionUser; permissions?: string[] }) {
   const pathname = usePathname();
   const router = useRouter();
   const [openForPath, setOpenForPath] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
   }
 
   const visibleLinks = ADMIN_NAV.filter(
-    (item) => !item.superOnly || user.role === "SUPER_ADMIN"
+    (item) => user.role === "SUPER_ADMIN" || (!item.superOnly && !!item.permission && (Array.isArray(item.permission) ? item.permission.some((code) => permissions.includes(code)) : permissions.includes(item.permission) || (item.permission === "signals.read" && permissions.includes("SIGNALS_READ"))))
   );
 
   return (
@@ -54,7 +56,7 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
         <div className="glass-l2 rounded-2xl flex-1 flex flex-col p-4 justify-between overflow-y-auto">
           <div className="space-y-5">
             <div className="px-2 pt-1 flex items-center justify-between">
-              <BrandLogo size="default" />
+              <BrandLogo size="default" href="/admin" />
               <span className="rounded-full px-2 py-0.5 text-[10px] font-bold bg-[rgba(214,180,106,0.18)] text-[#D6B46A] border border-[rgba(214,180,106,0.35)]">
                 {user.role === "SUPER_ADMIN" ? "SUPER" : "ADMIN"}
               </span>
@@ -103,7 +105,7 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
       {/* Mobile Header */}
       <header className="lg:hidden sticky top-0 z-30 px-3 pt-3 sm:px-4">
         <div className="glass-l2 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-3">
-          <BrandLogo size="sm" />
+          <BrandLogo size="sm" href="/admin" />
           <button
             type="button"
             onClick={() => setOpenForPath(mobileOpen ? null : pathname)}
@@ -120,7 +122,7 @@ export function AdminSidebar({ user }: { user: SessionUser }) {
             <button aria-label="Close admin menu" onClick={() => setOpenForPath(null)} className="absolute inset-0 h-full w-full bg-black/90" />
             <nav id="admin-mobile-menu" aria-label="Admin navigation" className="absolute inset-x-0 top-0 max-h-dvh overflow-y-auto border-b border-white/10 bg-[#0B0B0D] p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl">
               <div className="mb-3 flex items-center justify-between">
-                <BrandLogo size="sm" />
+                <BrandLogo size="sm" href="/admin" />
                 <span className="text-xs text-[#AAB6C7]">{user.role === "SUPER_ADMIN" ? "Super Admin" : "Admin"}</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">

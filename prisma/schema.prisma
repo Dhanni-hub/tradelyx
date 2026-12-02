@@ -40,6 +40,10 @@ enum EntryType {
 
 enum SignalStatus {
   DRAFT
+  SUBMITTED_FOR_REVIEW
+  RETURNED_FOR_CORRECTION
+  REJECTED
+  APPROVED
   ACTIVE
   TP1_HIT
   TP2_HIT
@@ -48,6 +52,13 @@ enum SignalStatus {
   CLOSED_MANUAL
   COMPLETED
   CANCELLED
+}
+
+enum TeamRole {
+  ANALYST
+  SENIOR_ANALYST
+  REVIEWER
+  PUBLISHER
 }
 
 enum SignalOutcome {
@@ -105,6 +116,7 @@ model User {
   lastLoginAt       DateTime?
   referralCode      String    @unique @default(cuid())
   referredById      String?
+  teamRole          TeamRole?
   telegramChatId    String?   @unique
   telegramLinkedAt  DateTime?
   telegramLinkHash  String?   @unique
@@ -119,9 +131,25 @@ model User {
   passwordResets    PasswordReset[]
   referrer          User?     @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
   referrals         User[]    @relation("UserReferrals")
+  analystProfile    AnalystProfile?
 
   @@index([role])
   @@index([emailNormalized])
+}
+
+model AnalystProfile {
+  id               String      @id @default(cuid())
+  userId           String      @unique
+  displayName      String
+  profileImageUrl  String?
+  biography        String?     @db.Text
+  specialisation   String
+  markets          MarketCode[] @default([])
+  isActive         Boolean     @default(true)
+  addedAt          DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  user             User        @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
 
 model Session {

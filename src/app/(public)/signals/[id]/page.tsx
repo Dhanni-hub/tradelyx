@@ -18,6 +18,7 @@ import { ExportChartButton } from "@/components/signals/ExportChartButton";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { CopySignalButton } from "@/components/signals/CopySignalButton";
 import { formatSignalPrice } from "@/lib/signals/format-price";
+import { formatRegionalDate } from "@/lib/regions";
 import { ShareSignalButton } from "@/components/signals/ShareSignalButton";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -118,6 +119,9 @@ export default async function SignalDetailPage({
       : signal.outcome === "BREAKEVEN" ? "Breakeven 0R"
         : signal.outcome.startsWith("TP") ? `${signal.outcome} hit ${Number(signal.resultR) >= 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R`
           : `Manually closed ${Number(signal.resultR) >= 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R`;
+  const risk = Math.abs(Number(signal.entryPrice) - Number(signal.stopLoss));
+  const firstTarget = signal.targets.find((target) => target.level === 1);
+  const riskReward = risk > 0 && firstTarget ? (Math.abs(Number(firstTarget.price) - Number(signal.entryPrice)) / risk).toFixed(2) : null;
 
   return (
     <div className="space-y-6">
@@ -156,16 +160,22 @@ export default async function SignalDetailPage({
           {signal.publishedAt && (
             <p>
               Published:{" "}
-              {new Date(signal.publishedAt).toLocaleString("en-NG", {
+              {formatRegionalDate(signal.publishedAt, {
                 dateStyle: "medium",
                 timeStyle: "short",
               })}
             </p>
           )}
           <p>Outcome: {signal.outcome}</p>
+          {riskReward && <p>Risk-to-reward at TP1: 1:{riskReward}</p>}
           {resultLabel && <p className={`mt-1 font-semibold ${Number(signal.resultR) >= 0 ? "text-[#16A36A]" : "text-[#DC6868]"}`}>{resultLabel}</p>}
         </div>
       </GlassCard>
+
+      {signal.analyst && <GlassCard level={1} className="flex items-center gap-3 p-4">
+        {signal.analyst.profileImageUrl ? <div aria-hidden="true" className="size-12 shrink-0 rounded-full bg-cover bg-center" style={{ backgroundImage: `url("${signal.analyst.profileImageUrl.replaceAll('"', '')}")` }} /> : <div aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-white/10 text-sm font-semibold text-[#D6B46A]">{signal.analyst.displayName.slice(0, 1).toUpperCase()}</div>}
+        <div><p className="text-sm font-semibold text-[#F4F6FA]">{signal.analyst.displayName}</p><p className="text-xs text-[#AAB6C7]">{signal.analyst.specialisation}</p>{signal.analyst.biography && <p className="mt-1 max-w-2xl text-xs text-[#AAB6C7]">{signal.analyst.biography}</p>}</div>
+      </GlassCard>}
 
       {/* Setup Chart */}
       <SignalSetupChart input={chartInput} />
@@ -223,9 +233,10 @@ export default async function SignalDetailPage({
                   <li key={rev.id} className="flex justify-between gap-4">
                     <span>
                       v{rev.revisionNum}: {rev.changeNote ?? "Signal updated"}
+                      {rev.authorName && <span className="ml-2 opacity-75">by {rev.authorName}</span>}
                     </span>
                     <span className="shrink-0 opacity-75">
-                      {new Date(rev.createdAt).toLocaleDateString("en-NG")}
+                      {formatRegionalDate(rev.createdAt, { dateStyle: "medium" })}
                     </span>
                   </li>
                 ))}

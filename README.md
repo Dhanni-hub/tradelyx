@@ -4,6 +4,23 @@
 
 Premium trading signals platform for Forex, Crypto and Stocks.
 
+## Region and international rollout
+
+- The current launch region is Nigeria. Registration is open and the app does
+  not impose a Nigeria-only account or network restriction.
+- Site dates default to Nigerian English and `Africa/Lagos`; regional
+  formatting is centralized so user locale and time-zone preferences can be
+  added without changing each page independently.
+- Pro plans and Paystack checkout are NGN-only today. Prices are stored as
+  NGN minor units, and payment verification rejects other currencies. Do not
+  advertise or enable international billing until regional plan prices,
+  payment routing, refunds, and currency validation have been implemented and
+  tested.
+- Before enabling another country, add reviewed translations, explicit user
+  locale/time-zone preferences where needed, regional plan pricing and payment
+  providers, plus country-specific privacy, consumer, tax, and financial
+  regulatory review. No additional region is currently enabled.
+
 ## Stack
 - **Framework**: Next.js 16 App Router
 - **Language**: TypeScript (strict)
@@ -132,7 +149,7 @@ src/
 │   ├── (admin)/     # Admin-only pages
 │   └── api/         # API routes
 ├── components/      # Reusable components
-│   ├── brand/       # SiriOrb, logo
+│   ├── brand/       # Brand identity components
 │   ├── ui/          # Design system primitives
 │   ├── signals/     # Signal components
 │   ├── dashboard/   # Member dashboard

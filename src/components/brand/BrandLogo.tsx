@@ -4,9 +4,11 @@ import Link from "next/link";
 export function BrandLogo({
   size = "default",
   className = "",
+  href = "/",
 }: {
   size?: "sm" | "default" | "lg";
   className?: string;
+  href?: string;
 }) {
   const textSizes = {
     sm: "text-lg",
@@ -22,7 +24,7 @@ export function BrandLogo({
 
   return (
     <Link
-      href="/"
+      href={href}
       className={`inline-flex items-center gap-2 font-bold tracking-tight ${textSizes[size]} ${className}`}
     >
       <span aria-hidden="true" className={`${dotSizes[size]} shrink-0 rounded-full bg-[#F4F6FA]/80`} />

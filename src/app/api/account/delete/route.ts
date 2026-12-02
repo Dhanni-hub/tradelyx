@@ -18,7 +18,7 @@ export async function DELETE(request: Request) {
   const parsed = deleteSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Enter your password and type DELETE to confirm." }, { status: 400 });
 
-  const account = await prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, role: true } });
+  const account = await prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true, role: true, analystProfile: { select: { id: true } } } });
   if (!account?.passwordHash || !(await verifyPassword(parsed.data.password, account.passwordHash))) {
     return NextResponse.json({ error: "The password is incorrect." }, { status: 400 });
   }
@@ -26,6 +26,9 @@ export async function DELETE(request: Request) {
   if (account.role === "SUPER_ADMIN") {
     const otherSuperAdmins = await prisma.user.count({ where: { role: "SUPER_ADMIN", isActive: true, id: { not: user.id } } });
     if (otherSuperAdmins === 0) return NextResponse.json({ error: "Transfer Super Admin access before deleting the last active Super Admin account." }, { status: 409 });
+  }
+  if (account.analystProfile) {
+    return NextResponse.json({ error: "This account is linked to published analyst history. Contact the Super Admin to deactivate it and review the retained records." }, { status: 409 });
   }
 
   await prisma.$transaction(async (tx) => {

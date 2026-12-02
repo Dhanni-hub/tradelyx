@@ -1,11 +1,11 @@
 import React from "react";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { MarketBadge } from "@/components/ui/Badges";
 
 export default async function AdminMarketsPage() {
-  await requireAdmin();
+  await requireAdminPermission("CONTENT_MANAGE");
 
   const markets = await prisma.market.findMany({
     include: {

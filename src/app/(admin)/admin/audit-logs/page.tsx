@@ -1,10 +1,11 @@
 import React from "react";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { formatRegionalDate } from "@/lib/regions";
 
 export default async function AdminAuditLogsPage() {
-  await requireAdmin();
+  await requireAdminPermission("audit_logs.view");
 
   const logs = await prisma.auditLog.findMany({
     orderBy: { createdAt: "desc" },
@@ -57,7 +58,7 @@ export default async function AdminAuditLogsPage() {
                     {log.ipAddress ?? "—"}
                   </td>
                   <td className="px-4 py-3 text-[#AAB6C7]">
-                    {new Date(log.createdAt).toLocaleString("en-NG")}
+                    {formatRegionalDate(log.createdAt, { dateStyle: "medium", timeStyle: "short" })}
                   </td>
                 </tr>
               ))

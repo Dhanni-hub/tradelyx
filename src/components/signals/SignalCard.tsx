@@ -3,6 +3,7 @@ import { AccessBadge, DirectionBadge, MarketBadge, SignalStatusBadge } from "@/c
 import { NavIcon } from "@/components/ui/NavIcon";
 import { CopySignalButton } from "@/components/signals/CopySignalButton";
 import { formatRelativeUpdate, formatSignalPrice } from "@/lib/signals/format-price";
+import { formatRegionalDate } from "@/lib/regions";
 import type { AccessTier, Direction, EntryType, Market, SignalOutcome, SignalStatus, SignalTarget } from "@/types";
 
 export interface SignalCardItem {
@@ -176,7 +177,7 @@ export function SignalCard({ signal }: { signal: SignalCardItem }) {
           </div>
           <div className="flex min-w-0 items-center gap-2 text-xs text-[#AAB6C7]">
             <span className="truncate text-right">
-              {displayDate ? new Date(displayDate).toLocaleDateString("en-NG", { day: "2-digit", month: "short" }) : "Date unavailable"}
+              {displayDate ? formatRegionalDate(displayDate, { day: "2-digit", month: "short" }) : "Date unavailable"}
             </span>
             {canCopy && <CopySignalButton text={copyText} />}
             <span aria-hidden="true" className="text-lg leading-none text-white/70">›</span>

@@ -6,6 +6,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassInput, GlassTextarea } from "@/components/ui/FormInputs";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { AccessBadge } from "@/components/ui/Badges";
+import { formatMajorCurrency } from "@/lib/regions";
 
 interface PlanEditorFormProps {
   initial: {
@@ -147,7 +148,7 @@ export function PlanEditorForm({ initial }: PlanEditorFormProps) {
           <AccessBadge tier="PRO" />
         </div>
         <p className="text-3xl font-bold text-gradient-gold tabular-nums">
-          ₦{Number(promoNgn || priceNgn || 0).toLocaleString("en-NG")}
+          {formatMajorCurrency(Number(promoNgn || priceNgn || 0), "NGN", "en-NG")}
           <span className="text-sm font-normal text-[#AAB6C7]">
             {" "}/ {durationDays} days
           </span>

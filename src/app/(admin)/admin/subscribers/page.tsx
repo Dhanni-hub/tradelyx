@@ -1,7 +1,8 @@
 import React from "react";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { formatNgn } from "@/lib/payments/paystack";
+import { formatRegionalDate } from "@/lib/regions";
 import { GlassCard } from "@/components/ui/GlassCard";
 import {
   GrantComplimentaryForm,
@@ -9,7 +10,7 @@ import {
 } from "@/components/admin/SubscriberActions";
 
 export default async function AdminSubscribersPage() {
-  await requireAdmin();
+  await requireAdminPermission("SUBSCRIPTIONS_READ");
 
   const subscriptions = await prisma.subscription.findMany({
     include: { user: { select: { email: true, name: true } } },
@@ -51,7 +52,7 @@ export default async function AdminSubscribersPage() {
                 </p>
                 <p className="text-xs text-[#AAB6C7]">
                   Locked: {formatNgn(sub.purchasePriceKobo)} · {sub.durationDays}d ·
-                  Expires: {new Date(sub.expiresAt).toLocaleDateString("en-NG")}
+                  Expires: {formatRegionalDate(sub.expiresAt, { dateStyle: "medium" })}
                 </p>
               </div>
               {(sub.status === "ACTIVE" || sub.status === "COMPLIMENTARY") && (

@@ -1,13 +1,14 @@
 import React from "react";
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { formatNgn } from "@/lib/payments/paystack";
 import { GlassCard, GlassPanel } from "@/components/ui/GlassCard";
 import { NavIcon, type NavIconName } from "@/components/ui/NavIcon";
+import { formatRegionalDate } from "@/lib/regions";
 
 export default async function AdminOverviewPage() {
-  await requireAdmin();
+  await requireAdminPermission("signals.read");
 
   const now = new Date();
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -111,7 +112,7 @@ export default async function AdminOverviewPage() {
                   </span>
                 </div>
                 <span className="text-[#AAB6C7] shrink-0">
-                  {new Date(log.createdAt).toLocaleString("en-NG")}
+                  {formatRegionalDate(log.createdAt, { dateStyle: "medium", timeStyle: "short" })}
                 </span>
               </div>
             ))}

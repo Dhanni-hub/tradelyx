@@ -1,6 +1,6 @@
 import React from "react";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, hasPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { SignalForm } from "@/components/admin/SignalForm";
 
@@ -9,8 +9,12 @@ export default async function EditSignalPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireAdmin();
+  const user = await requireAdmin();
   const { id } = await params;
+  const existing = await prisma.signal.findUnique({ where: { id }, select: { authorId: true, status: true } });
+  if (!existing || !["DRAFT", "RETURNED_FOR_CORRECTION", "ACTIVE"].includes(existing.status)) notFound();
+  const canEdit = await hasPermission(user.id, "signals.edit_any") || (existing.authorId === user.id && await hasPermission(user.id, "signals.edit_own"));
+  if (!canEdit) notFound();
 
   const [signal, markets, instruments] = await Promise.all([
     prisma.signal.findUnique({
@@ -49,6 +53,7 @@ export default async function EditSignalPage({
       <SignalForm
         mode="edit"
         signalId={signal.id}
+        requireChangeNote={signal.status === "ACTIVE"}
         markets={markets}
         instruments={instruments.map((i) => ({
           id: i.id,

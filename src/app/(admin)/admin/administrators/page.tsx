@@ -38,6 +38,7 @@ export default async function AdminAdministratorsPage() {
           email: a.email,
           name: a.name,
           role: a.role,
+          teamRole: a.teamRole,
           isActive: a.isActive,
           permissions: a.permissions.map((p) => p.permission.code),
         }))}

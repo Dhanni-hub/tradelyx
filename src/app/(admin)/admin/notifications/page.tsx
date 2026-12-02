@@ -1,11 +1,12 @@
 import React from "react";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { NotificationComposer } from "@/components/admin/NotificationComposer";
+import { formatRegionalDate } from "@/lib/regions";
 
 export default async function AdminNotificationsPage() {
-  await requireAdmin();
+  await requireAdminPermission("NOTIFICATIONS_SEND");
 
   const recent = await prisma.notification.findMany({
     orderBy: { createdAt: "desc" },
@@ -31,7 +32,7 @@ export default async function AdminNotificationsPage() {
           <GlassCard key={n.id} level={1} className="p-4 space-y-1">
             <div className="flex items-center justify-between text-xs text-[#AAB6C7]">
               <span>Audience: {n.targetTier ?? "ALL"} · {n._count.deliveries} recipients</span>
-              <span>{new Date(n.createdAt).toLocaleString("en-NG")}</span>
+              <span>{formatRegionalDate(n.createdAt, { dateStyle: "medium", timeStyle: "short" })}</span>
             </div>
             <p className="text-sm font-semibold text-[#F4F6FA]">{n.title}</p>
             <p className="text-xs text-[#AAB6C7]">{n.body}</p>

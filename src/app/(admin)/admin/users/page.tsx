@@ -1,10 +1,11 @@
 import React from "react";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdminPermission } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { formatRegionalDate } from "@/lib/regions";
 
 export default async function AdminUsersPage() {
-  await requireAdmin();
+  await requireAdminPermission("USERS_READ");
 
   const users = await prisma.user.findMany({
     orderBy: { createdAt: "desc" },
@@ -53,7 +54,7 @@ export default async function AdminUsersPage() {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-xs text-[#AAB6C7]">
-                  {new Date(u.createdAt).toLocaleDateString("en-NG")}
+                  {formatRegionalDate(u.createdAt, { dateStyle: "medium" })}
                 </td>
               </tr>
             ))}

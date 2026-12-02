@@ -10,6 +10,35 @@ import { postSignalToTelegram } from "@/lib/telegram/signal-posts";
 import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
 import { sendTelegramToUsers } from "@/lib/telegram/member-updates";
 import { formatSignalPrice } from "@/lib/signals/format-price";
+import type { Prisma } from "@prisma/client";
+import { canTransitionSignal, mayApproveSignal, requiresReviewReason, type ReviewAction } from "@/lib/signals/workflow";
+import { createSignalRevisionSnapshot } from "@/lib/signals/snapshot";
+
+async function createReviewNotification(
+  tx: Prisma.TransactionClient,
+  signal: { id: string; authorId: string; instrumentId: string; direction: string },
+  actorId: string,
+  title: string,
+  body: string,
+) {
+  const team = await tx.user.findMany({
+    where: {
+      isActive: true,
+      OR: [
+        { id: signal.authorId },
+        { permissions: { some: { revokedAt: null, permission: { code: { in: ["signals.review", "signals.approve", "signals.publish", "SIGNALS_PUBLISH"] } } } } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (!team.length) return [] as string[];
+  const notification = await tx.notification.create({ data: { title, body, createdBy: actorId, signalId: signal.id } });
+  await tx.notificationDelivery.createMany({
+    data: team.map((user) => ({ notificationId: notification.id, userId: user.id })),
+    skipDuplicates: true,
+  });
+  return team.map((user) => user.id);
+}
 
 async function buildChartSvgForSignal(params: {
   marketCode: "FOREX" | "CRYPTO" | "STOCKS";
@@ -100,16 +129,7 @@ export async function createSignal(
       data: {
         signalId: created.id,
         revisionNum: 1,
-        snapshot: {
-          ...created,
-          entryPrice: created.entryPrice.toString(),
-          entryPriceHigh: created.entryPriceHigh?.toString() ?? null,
-          stopLoss: created.stopLoss.toString(),
-          targets: created.targets.map((t) => ({
-            level: t.level,
-            price: t.price.toString(),
-          })),
-        },
+        snapshot: createSignalRevisionSnapshot(created) as Prisma.InputJsonValue,
         changeNote: "Initial draft created",
         authorId: actorId,
       },
@@ -159,6 +179,12 @@ export async function updateSignal(
   });
 
   if (!existing) throw new Error("Signal not found");
+  if (!["DRAFT", "RETURNED_FOR_CORRECTION", "ACTIVE"].includes(existing.status)) {
+    throw new Error("This signal cannot be edited in its current workflow state");
+  }
+  if (existing.status === "ACTIVE" && (changeNote?.trim().length ?? 0) < 3) {
+    throw new Error("A reason of at least 3 characters is required for a published signal change");
+  }
 
   const [market, instrument] = await Promise.all([
     prisma.market.findUnique({ where: { id: data.marketId } }),
@@ -189,6 +215,8 @@ export async function updateSignal(
   let updateRecipientIds: string[] = [];
 
   const updated = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.signal.updateMany({ where: { id: signalId, status: existing.status }, data: { updatedAt: new Date() } });
+    if (claimed.count !== 1) throw new Error("Signal changed while you were editing it. Reload and try again.");
     await tx.signalTarget.deleteMany({ where: { signalId } });
 
     const sig = await tx.signal.update({
@@ -221,17 +249,8 @@ export async function updateSignal(
       data: {
         signalId: sig.id,
         revisionNum: nextRevNum,
-        snapshot: {
-          ...sig,
-          entryPrice: sig.entryPrice.toString(),
-          entryPriceHigh: sig.entryPriceHigh?.toString() ?? null,
-          stopLoss: sig.stopLoss.toString(),
-          targets: sig.targets.map((t) => ({
-            level: t.level,
-            price: t.price.toString(),
-          })),
-        },
-        changeNote: changeNote?.trim() || "Signal levels or notes updated",
+        snapshot: createSignalRevisionSnapshot(sig) as Prisma.InputJsonValue,
+        changeNote: changeNote?.trim() || (existing.status === "ACTIVE" ? "Published signal change" : "Draft updated"),
         authorId: actorId,
       },
     });
@@ -284,7 +303,12 @@ export async function updateSignal(
     action: "SIGNAL_UPDATED",
     entityType: "Signal",
     entityId: signalId,
-    metadata: { revisionNum: nextRevNum, changeNote },
+    metadata: {
+      revisionNum: nextRevNum,
+      changeNote: changeNote?.trim() || null,
+      previous: { entryPrice: existing.entryPrice.toString(), stopLoss: existing.stopLoss.toString(), direction: existing.direction, instrumentId: existing.instrumentId },
+      current: { entryPrice: updated.entryPrice.toString(), stopLoss: updated.stopLoss.toString(), direction: updated.direction, instrumentId: updated.instrumentId },
+    },
     ipAddress,
   });
 
@@ -307,6 +331,39 @@ export async function updateSignal(
   return updated;
 }
 
+export async function submitSignalForReview(signalId: string, actorId: string, ipAddress?: string) {
+  const signal = await prisma.signal.findUnique({ where: { id: signalId }, include: { targets: true, revisions: { orderBy: { revisionNum: "desc" }, take: 1 }, instrument: true } });
+  if (!signal) throw new Error("Signal not found");
+  if (!canTransitionSignal(signal.status, "SUBMITTED_FOR_REVIEW")) throw new Error("Only a draft or returned signal can be submitted");
+  const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.signal.updateMany({ where: { id: signalId, status: signal.status }, data: { status: "SUBMITTED_FOR_REVIEW" } });
+    if (claimed.count !== 1) throw new Error("Signal changed before it could be submitted");
+    const current = await tx.signal.findUniqueOrThrow({ where: { id: signalId }, include: { targets: true } });
+    await tx.signalRevision.create({ data: { signalId, revisionNum: nextRevNum, snapshot: createSignalRevisionSnapshot(current) as Prisma.InputJsonValue, changeNote: "Submitted for review", authorId: actorId } });
+    await createReviewNotification(tx, signal, actorId, `Signal needs review: ${signal.instrument.symbol}`, "A signal was submitted for review.");
+  });
+  await audit({ actorId, action: "SIGNAL_SUBMITTED_FOR_REVIEW", entityType: "Signal", entityId: signalId, metadata: { from: signal.status, to: "SUBMITTED_FOR_REVIEW" }, ipAddress });
+}
+
+export async function reviewSignal(signalId: string, action: ReviewAction, actorId: string, reason = "", ipAddress?: string) {
+  const signal = await prisma.signal.findUnique({ where: { id: signalId }, include: { targets: true, revisions: { orderBy: { revisionNum: "desc" }, take: 1 }, instrument: true } });
+  if (!signal) throw new Error("Signal not found");
+  if (signal.status !== "SUBMITTED_FOR_REVIEW") throw new Error("Only submitted signals can be reviewed");
+  if (action === "APPROVE" && !mayApproveSignal(actorId, signal.authorId)) throw new Error("Authors cannot approve their own signals");
+  if (requiresReviewReason(action) && reason.trim().length < 3) throw new Error("A reason of at least 3 characters is required");
+  const nextStatus = action === "APPROVE" ? "APPROVED" : action === "REJECT" ? "REJECTED" : "RETURNED_FOR_CORRECTION";
+  const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.signal.updateMany({ where: { id: signalId, status: "SUBMITTED_FOR_REVIEW" }, data: { status: nextStatus } });
+    if (claimed.count !== 1) throw new Error("Signal review was already completed");
+    const current = await tx.signal.findUniqueOrThrow({ where: { id: signalId }, include: { targets: true } });
+    await tx.signalRevision.create({ data: { signalId, revisionNum: nextRevNum, snapshot: createSignalRevisionSnapshot(current) as Prisma.InputJsonValue, changeNote: action === "APPROVE" ? "Approved for publication" : `${action === "REJECT" ? "Rejected" : "Returned for correction"}: ${reason.trim()}`, authorId: actorId } });
+    await createReviewNotification(tx, signal, actorId, `Signal ${action.toLowerCase()}: ${signal.instrument.symbol}`, reason.trim() || "Signal approved and ready for publication.");
+  });
+  await audit({ actorId, action: `SIGNAL_${action === "RETURN" ? "RETURNED" : action === "REJECT" ? "REJECTED" : "APPROVED"}`, entityType: "Signal", entityId: signalId, metadata: { from: signal.status, to: nextStatus, reason: reason.trim() || null }, ipAddress });
+}
+
 export async function publishSignal(
   signalId: string,
   actorId: string,
@@ -323,8 +380,8 @@ export async function publishSignal(
   });
 
   if (!signal) throw new Error("Signal not found");
-  if (signal.status !== "DRAFT") {
-    throw new Error("Only DRAFT signals can be published");
+  if (signal.status !== "APPROVED") {
+    throw new Error("Only approved signals can be published");
   }
 
   const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
@@ -332,12 +389,10 @@ export async function publishSignal(
   let notificationUserIds: string[] = [];
 
   const published = await prisma.$transaction(async (tx) => {
-    const sig = await tx.signal.update({
+    const claimed = await tx.signal.updateMany({ where: { id: signalId, status: "APPROVED" }, data: { status: "ACTIVE", publishedAt: now } });
+    if (claimed.count !== 1) throw new Error("Signal was already published or changed");
+    const sig = await tx.signal.findUniqueOrThrow({
       where: { id: signalId },
-      data: {
-        status: "ACTIVE",
-        publishedAt: now,
-      },
       include: { targets: true },
     });
 
@@ -345,16 +400,7 @@ export async function publishSignal(
       data: {
         signalId: sig.id,
         revisionNum: nextRevNum,
-        snapshot: {
-          ...sig,
-          entryPrice: sig.entryPrice.toString(),
-          entryPriceHigh: sig.entryPriceHigh?.toString() ?? null,
-          stopLoss: sig.stopLoss.toString(),
-          targets: sig.targets.map((t) => ({
-            level: t.level,
-            price: t.price.toString(),
-          })),
-        },
+        snapshot: createSignalRevisionSnapshot(sig) as Prisma.InputJsonValue,
         changeNote: "Signal published to members",
         authorId: actorId,
       },
@@ -507,16 +553,7 @@ export async function completeSignal(
       data: {
         signalId: sig.id,
         revisionNum: nextRevNum,
-        snapshot: {
-          ...sig,
-          entryPrice: sig.entryPrice.toString(),
-          entryPriceHigh: sig.entryPriceHigh?.toString() ?? null,
-          stopLoss: sig.stopLoss.toString(),
-          targets: sig.targets.map((t) => ({
-            level: t.level,
-            price: t.price.toString(),
-          })),
-        },
+        snapshot: createSignalRevisionSnapshot(sig) as Prisma.InputJsonValue,
         changeNote: `Signal closed (${outcome}) at ${exitPrice}; result ${resultR.toFixed(2)}R`,
         authorId: actorId,
       },
@@ -563,39 +600,28 @@ export async function cancelSignal(
   });
 
   if (!signal) throw new Error("Signal not found");
-  if (signal.status === "CANCELLED") {
-    throw new Error("Signal is already cancelled");
+  if (!canTransitionSignal(signal.status, "CANCELLED")) {
+    throw new Error("This signal cannot be cancelled in its current state");
   }
 
   const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
   const now = new Date();
 
   const cancelled = await prisma.$transaction(async (tx) => {
-    const sig = await tx.signal.update({
-      where: { id: signalId },
-      data: {
+    const claimed = await tx.signal.updateMany({ where: { id: signalId, status: signal.status }, data: {
         status: "CANCELLED",
         cancelledAt: now,
         closedAt: now,
         cancelReason: cancelReason.trim(),
-      },
-      include: { targets: true },
-    });
+      } });
+    if (claimed.count !== 1) throw new Error("Signal status changed before cancellation");
+    const sig = await tx.signal.findUniqueOrThrow({ where: { id: signalId }, include: { targets: true } });
 
     await tx.signalRevision.create({
       data: {
         signalId: sig.id,
         revisionNum: nextRevNum,
-        snapshot: {
-          ...sig,
-          entryPrice: sig.entryPrice.toString(),
-          entryPriceHigh: sig.entryPriceHigh?.toString() ?? null,
-          stopLoss: sig.stopLoss.toString(),
-          targets: sig.targets.map((t) => ({
-            level: t.level,
-            price: t.price.toString(),
-          })),
-        },
+        snapshot: createSignalRevisionSnapshot(sig) as Prisma.InputJsonValue,
         changeNote: `Signal cancelled: ${cancelReason.trim()}`,
         authorId: actorId,
       },

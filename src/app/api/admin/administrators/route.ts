@@ -5,12 +5,14 @@ import { getApiUser } from "@/lib/auth/session";
 import { hashPassword, normalizeEmail } from "@/lib/auth/crypto";
 import { audit } from "@/lib/audit/log";
 import { getClientIp } from "@/lib/auth/rate-limit";
+import { TEAM_ROLE_PERMISSIONS } from "@/lib/signals/workflow";
 
 const createAdminSchema = z.object({
   name: z.string().trim().max(80).optional().default(""),
   email: z.string().trim().email(),
   password: z.string().max(128).optional().default(""),
   permissionCodes: z.array(z.string()).min(1),
+  teamRole: z.enum(["ANALYST", "SENIOR_ANALYST", "REVIEWER", "PUBLISHER"]).nullable().optional(),
 });
 
 export async function POST(request: Request) {
@@ -26,11 +28,16 @@ export async function POST(request: Request) {
   }
 
   const emailNormalized = normalizeEmail(parsed.data.email);
+  const teamRole = parsed.data.teamRole ?? "REVIEWER";
+  if (teamRole === "ANALYST" || teamRole === "SENIOR_ANALYST") {
+    return NextResponse.json({ error: "Create analyst accounts through Analyst Management so their public profiles are linked." }, { status: 400 });
+  }
+  const permissionCodes = [...new Set([...parsed.data.permissionCodes, ...TEAM_ROLE_PERMISSIONS[teamRole]])];
   const existing = await prisma.user.findUnique({ where: { emailNormalized } });
   const permissions = await prisma.permission.findMany({
-    where: { code: { in: [...new Set(parsed.data.permissionCodes)] } },
+    where: { code: { in: permissionCodes } },
   });
-  if (permissions.length !== new Set(parsed.data.permissionCodes).size) {
+  if (permissions.length !== permissionCodes.length) {
     return NextResponse.json({ error: "One or more selected permissions are invalid." }, { status: 400 });
   }
 
@@ -46,7 +53,7 @@ export async function POST(request: Request) {
       await prisma.$transaction(async (tx) => {
         const promoted = await tx.user.updateMany({
           where: { id: existing.id, role: "MEMBER", isActive: true },
-          data: { role: "ADMIN" },
+          data: { role: "ADMIN", teamRole },
         });
         if (promoted.count !== 1) throw new Error("ACCOUNT_CHANGED");
 
@@ -74,7 +81,7 @@ export async function POST(request: Request) {
       action: "ADMIN_PROMOTED",
       entityType: "User",
       entityId: admin.id,
-      metadata: { permissionCodes: permissions.map((permission) => permission.code) },
+      metadata: { teamRole, permissionCodes: permissions.map((permission) => permission.code) },
       ipAddress: getClientIp(request),
     });
     return NextResponse.json({ admin, promoted: true });
@@ -95,6 +102,7 @@ export async function POST(request: Request) {
         emailVerified: new Date(),
         passwordHash,
         role: "ADMIN",
+        teamRole,
         isActive: true,
         permissions: {
           create: permissions.map((permission) => ({
@@ -117,7 +125,7 @@ export async function POST(request: Request) {
     action: "ADMIN_CREATED",
     entityType: "User",
     entityId: admin.id,
-    metadata: { permissionCodes: permissions.map((permission) => permission.code) },
+    metadata: { teamRole, permissionCodes: permissions.map((permission) => permission.code) },
     ipAddress: getClientIp(request),
   });
 

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/client";
 import { paystackVerify } from "@/lib/payments/paystack";
 import { audit } from "@/lib/audit/log";
 import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
+import { BILLING_CURRENCY, DEFAULT_REGION, formatMinorCurrency } from "@/lib/regions";
 import { sendTelegramToUser } from "@/lib/telegram/member-updates";
 import type { Prisma } from "@prisma/client";
 
@@ -26,7 +27,7 @@ export function validatePaystackVerification(
   if (input.paystackReference !== input.expectedReference) {
     return { ok: false, reason: "Transaction reference mismatch" };
   }
-  if (input.paystackCurrency.toUpperCase() !== "NGN") {
+  if (input.paystackCurrency.toUpperCase() !== BILLING_CURRENCY) {
     return { ok: false, reason: `Invalid currency ${input.paystackCurrency}` };
   }
   if (input.paystackAmountKobo !== input.expectedAmountKobo) {
@@ -206,7 +207,7 @@ export async function verifyAndFulfillPayment(
         subscriptionId: result.subscriptionId,
       },
     });
-    await sendAdminTelegramAlert(`TRADElyx · Pro payment verified\nAmount: NGN ${(payment.amountKobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2 })}\nPro access activated.`);
+    await sendAdminTelegramAlert(`TRADElyx · Pro payment verified\nAmount: ${formatMinorCurrency(payment.amountKobo, BILLING_CURRENCY, DEFAULT_REGION.locale)}\nPro access activated.`);
     await sendTelegramToUser(payment.userId, "TRADElyx payment confirmed\nYour Pro membership is now active.");
   }
 

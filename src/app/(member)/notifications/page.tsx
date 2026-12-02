@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/client";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { EmptyState } from "@/components/ui/States";
 import { NavIcon } from "@/components/ui/NavIcon";
+import { formatRegionalDate } from "@/lib/regions";
 
 export default async function NotificationsPage() {
   const user = await requireAuth();
@@ -53,7 +54,7 @@ export default async function NotificationsPage() {
                   {d.notification.title}
                 </h2>
                 <span className="text-[11px] text-[#AAB6C7] shrink-0">
-                  {new Date(d.createdAt).toLocaleDateString("en-NG", {
+                  {formatRegionalDate(d.createdAt, {
                     month: "short",
                     day: "numeric",
                     hour: "2-digit",

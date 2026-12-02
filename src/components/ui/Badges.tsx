@@ -41,6 +41,10 @@ const statusConfig: Record<
     color: "text-[#AAB6C7] bg-white/5 border border-white/10",
     dot: "bg-[#AAB6C7]",
   },
+  SUBMITTED_FOR_REVIEW: { label: "In review", color: "text-[#D6B46A] bg-[rgba(214,180,106,0.1)] border border-[rgba(214,180,106,0.3)]", dot: "bg-[#D6B46A]" },
+  RETURNED_FOR_CORRECTION: { label: "Needs changes", color: "text-[#D6B46A] bg-[rgba(214,180,106,0.1)] border border-[rgba(214,180,106,0.3)]", dot: "bg-[#D6B46A]" },
+  REJECTED: { label: "Rejected", color: "text-[#DC6868] bg-[rgba(220,104,104,0.1)] border border-[rgba(220,104,104,0.3)]", dot: "bg-[#DC6868]" },
+  APPROVED: { label: "Approved", color: "text-[#16A36A] bg-[rgba(22,163,106,0.1)] border border-[rgba(22,163,106,0.3)]", dot: "bg-[#16A36A]" },
   ACTIVE: {
     label: "Active",
     color: "text-[#D2D5D8] bg-white/[0.04] border border-white/10",

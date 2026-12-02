@@ -3,6 +3,7 @@
 
 import crypto from "crypto";
 import type { PaystackInitResponse, PaystackVerifyResponse } from "@/types";
+import { BILLING_CURRENCY, DEFAULT_REGION, formatMinorCurrency } from "@/lib/regions";
 
 const PAYSTACK_BASE = "https://api.paystack.co";
 
@@ -30,7 +31,7 @@ export async function paystackInitialize(params: {
       email: params.email,
       amount: params.amountKobo,
       reference: params.reference,
-      currency: "NGN",
+      currency: BILLING_CURRENCY,
       callback_url: params.callbackUrl,
       metadata: params.metadata,
     }),
@@ -108,11 +109,6 @@ export function koboToNgn(kobo: number): string {
 
 /** Format kobo amount as NGN currency string. */
 export function formatNgn(kobo: number): string {
-  const ngn = kobo / 100;
-  return new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(ngn);
+  const formatted = formatMinorCurrency(kobo, BILLING_CURRENCY, DEFAULT_REGION.locale);
+  return formatted.replace(/\.00(?=\D*$)/, "");
 }
