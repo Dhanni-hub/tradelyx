@@ -30,8 +30,16 @@ export async function POST(request: Request) {
   const chatId = message?.chat?.id;
   if (typeof chatId !== "number" || message?.chat?.type !== "private") return NextResponse.json({ ok: true });
 
-  if (/^\/start(?:@\w+)?\s+/.test(text)) {
-    const token = text.replace(/^\/start(?:@\w+)?\s+/, "").trim();
+  const startCommand = text.match(/^\/start(?:@\w+)?(?:\s+(.+))?$/);
+  if (startCommand) {
+    const token = startCommand[1]?.trim();
+    if (!token) {
+      await sendTelegramChatMessage(
+        String(chatId),
+        "Welcome to TRADElyx updates. To connect this Telegram account, sign in at https://www.tradelyx.com.ng, open Profile, and choose Activate Telegram. You can disconnect at any time with /stop."
+      );
+      return NextResponse.json({ ok: true });
+    }
     if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) {
       await sendTelegramChatMessage(String(chatId), "Open the Telegram connect link from your TRADElyx profile to activate updates.");
       return NextResponse.json({ ok: true });
