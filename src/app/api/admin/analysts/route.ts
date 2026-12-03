@@ -12,7 +12,7 @@ const profileSchema = z.object({
   markets: z.array(z.enum(["FOREX", "CRYPTO", "STOCKS"])).min(1).max(3),
   teamRole: z.enum(["ANALYST", "SENIOR_ANALYST"]),
 });
-const BASE_PERMISSIONS = ["signals.read", "signals.create", "signals.edit_own", "signals.submit_review", "performance.view"];
+const BASE_PERMISSIONS = ["signals.read", "signals.create", "signals.edit_own", "signals.submit_review", "signals.approve_own", "performance.view"];
 
 export async function POST(request: Request) {
   const actor = await getApiUser();

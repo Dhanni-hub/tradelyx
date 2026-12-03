@@ -10,7 +10,7 @@ import type { SessionUser } from "@/types";
 const ADMIN_NAV = [
   { href: "/admin", label: "Overview", icon: "overview", exact: true, permission: "signals.read" },
   { href: "/admin/signals", label: "Signals", icon: "signals", permission: "signals.read" },
-  { href: "/admin/review", label: "Review queue", permission: ["signals.review", "signals.approve"], icon: "signals" },
+  { href: "/admin/review", label: "Review queue", permission: ["signals.review", "signals.approve", "signals.approve_own"], icon: "signals" },
   { href: "/admin/analysts", label: "Analysts", icon: "users", permission: "analysts.manage" },
   { href: "/admin/markets", label: "Markets", icon: "markets", permission: "CONTENT_MANAGE" },
   { href: "/admin/plans", label: "Plans & Pricing", icon: "plans", superOnly: true },

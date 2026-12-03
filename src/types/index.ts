@@ -39,6 +39,7 @@ export const PERMISSIONS = {
   "signals.submit_review": "signals.submit_review",
   "signals.review": "signals.review",
   "signals.approve": "signals.approve",
+  "signals.approve_own": "signals.approve_own",
   "signals.publish": "signals.publish",
   "signals.cancel": "signals.cancel",
   "analysts.manage": "analysts.manage",

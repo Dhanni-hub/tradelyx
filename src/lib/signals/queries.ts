@@ -153,6 +153,7 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
 
   const isProLocked =
     signal.status === "ACTIVE" && signal.accessTier === "PRO" && !accessibleTiers.includes("PRO");
+  const viewerHasPro = accessibleTiers.includes("PRO");
 
   if (isProLocked) {
     return {
@@ -173,6 +174,7 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
       createdAt: signal.createdAt,
       updatedAt: signal.updatedAt,
       isLocked: true as const,
+      viewerHasPro: false,
       analyst: publicAnalyst,
       // Protected fields strictly omitted/null:
       entryPrice: null,
@@ -201,7 +203,7 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
     entryPriceHigh: signal.entryPriceHigh?.toString() ?? null,
     stopLoss: signal.stopLoss.toString(),
     timeframe: signal.timeframe,
-    analysis: signal.analysis,
+    analysis: viewerHasPro ? signal.analysis : null,
     status: signal.status,
     outcome: signal.outcome,
     reason: signal.reason,
@@ -221,9 +223,10 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
       hit: t.hit,
       hitAt: t.hitAt,
     })),
-    latestChartSvg: signal.chartSnapshots[0]?.svgData ?? null,
-    revisions: publishedRevisions.map(({ authorId, ...revision }) => ({ ...revision, authorName: revisionAnalysts.find((author) => author.userId === authorId)?.displayName ?? "TRADElyx team" })),
+    latestChartSvg: viewerHasPro ? signal.chartSnapshots[0]?.svgData ?? null : null,
+    revisions: viewerHasPro ? publishedRevisions.map(({ authorId, ...revision }) => ({ ...revision, authorName: revisionAnalysts.find((author) => author.userId === authorId)?.displayName ?? "TRADElyx team" })) : [],
     analyst: publicAnalyst,
     isLocked: false as const,
+    viewerHasPro,
   };
 }

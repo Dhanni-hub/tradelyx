@@ -1,18 +1,14 @@
 import React from "react";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { AccessBadge } from "@/components/ui/Badges";
 import { getPublicProPricing } from "@/lib/plans/public-pricing";
 import { formatNgn } from "@/lib/payments/paystack";
+import { createSeoMetadata } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Pricing",
-  description:
-    "Simple Free and Pro membership pricing in NGN via Paystack with no automatic recurring charges.",
-};
+export const metadata = createSeoMetadata("TRADElyx Pricing", "Compare Free and Pro access, current NGN plan pricing, payment terms, and signal features before subscribing.", "/pricing");
 
 export default async function PricingPage() {
   const proPricing = await getPublicProPricing();

@@ -20,6 +20,8 @@ import { CopySignalButton } from "@/components/signals/CopySignalButton";
 import { formatSignalPrice } from "@/lib/signals/format-price";
 import { formatRegionalDate } from "@/lib/regions";
 import { ShareSignalButton } from "@/components/signals/ShareSignalButton";
+import { BreadcrumbStructuredData } from "@/components/seo/StructuredData";
+import { canonicalUrl, createSeoMetadata, SITE_ORIGIN } from "@/lib/seo/site";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -27,15 +29,18 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (!signal) return { title: "Signal not found", robots: { index: false, follow: false } };
   const closed = signal.status !== "ACTIVE";
   const result = signal.resultR === null ? "" : ` Result: ${Number(signal.resultR) > 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R.`;
+  const title = `${signal.instrument} ${signal.direction} ${closed ? "Closed Signal" : "Signal Setup"}`;
+  const description = `${signal.market} ${signal.instrument} ${signal.direction} setup on ${signal.timeframe}.${result} Educational market analysis, not financial advice.`;
+  const image = `${SITE_ORIGIN}/signals/${signal.id}/opengraph-image`;
   return {
-    title: `${signal.instrument} ${signal.direction} ${closed ? "Closed Signal" : "Signal Setup"}`,
-    description: `${signal.market} ${signal.instrument} ${signal.direction} setup on ${signal.timeframe}.${result} Educational market analysis, not financial advice.`,
-    robots: { index: closed, follow: true },
+    ...createSeoMetadata(title, description, `/signals/${signal.id}`, { noIndex: !closed, type: "article", image }),
     openGraph: {
-      title: `${signal.instrument} ${signal.direction} · TRADElyx`,
-      description: `${signal.market} ${signal.timeframe} signal.${result}`,
+      title: `${title} · TRADElyx`,
+      description,
+      url: canonicalUrl(`/signals/${signal.id}`),
+      siteName: "TRADElyx",
       type: "article",
-      images: [{ url: `/signals/${signal.id}/opengraph-image`, width: 1200, height: 630 }],
+      images: [{ url: image, width: 1200, height: 630, alt: `${signal.instrument} ${signal.direction} signal result` }],
     },
   };
 }
@@ -122,9 +127,14 @@ export default async function SignalDetailPage({
   const risk = Math.abs(Number(signal.entryPrice) - Number(signal.stopLoss));
   const firstTarget = signal.targets.find((target) => target.level === 1);
   const riskReward = risk > 0 && firstTarget ? (Math.abs(Number(firstTarget.price) - Number(signal.entryPrice)) / risk).toFixed(2) : null;
+  const targetRiskRewards = signal.targets.map((target) => ({
+    level: target.level,
+    ratio: risk > 0 ? (Math.abs(Number(target.price) - Number(signal.entryPrice)) / risk).toFixed(2) : null,
+  }));
 
   return (
     <div className="space-y-6">
+      <BreadcrumbStructuredData items={[{ name: "Home", path: "/" }, { name: "Performance", path: "/performance" }, { name: `${signal.instrument} ${signal.direction}`, path: `/signals/${signal.id}` }]} />
       <div className="flex items-center justify-between gap-4">
         <Link
           href={user ? "/signals" : "/performance"}
@@ -211,11 +221,23 @@ export default async function SignalDetailPage({
           ))}
         </GlassPanel>
 
-        <GlassPanel title="Analyst Notes" className="lg:col-span-7 space-y-4">
+        <GlassPanel title={signal.viewerHasPro ? "Pro Analyst Notes" : "Setup Notes"} className="lg:col-span-7 space-y-4">
           {signal.reason && <p className="text-sm font-medium text-[#E2E4E6]">{signal.reason}</p>}
-          <p className="text-sm text-[#AAB6C7] leading-relaxed whitespace-pre-line">
-            {signal.analysis || "No additional analyst notes provided for this setup."}
-          </p>
+          {signal.viewerHasPro ? (
+            <p className="text-sm text-[#AAB6C7] leading-relaxed whitespace-pre-line">
+              {signal.analysis || "No additional analyst notes provided for this setup."}
+            </p>
+          ) : (
+            <div className="rounded-xl border border-[#D6B46A]/20 bg-[#D6B46A]/[0.06] p-4">
+              <p className="text-sm font-semibold text-[#F4F6FA]">Get the full Pro breakdown</p>
+              <p className="mt-1 text-sm leading-relaxed text-[#AAB6C7]">
+                Pro includes analyst commentary, target-by-target risk-to-reward, and the published update history.
+              </p>
+              <Link href={user ? "/subscription" : "/pricing"} className="glass-btn glass-btn-gold mt-3 inline-flex rounded-xl px-4 py-2 text-sm font-semibold">
+                Explore Pro
+              </Link>
+            </div>
+          )}
 
           {signal.cancelReason && (
             <div className="rounded-xl bg-[rgba(220,104,104,0.1)] border border-[rgba(220,104,104,0.3)] p-3 text-xs text-[#f08080]">
@@ -223,7 +245,7 @@ export default async function SignalDetailPage({
             </div>
           )}
 
-          {signal.revisions.length > 0 && (
+          {signal.viewerHasPro && signal.revisions.length > 0 && (
             <div className="pt-4 border-t border-white/8">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-[#AAB6C7] mb-3">
                 Revision History
@@ -245,6 +267,24 @@ export default async function SignalDetailPage({
           )}
         </GlassPanel>
       </div>
+
+      {signal.viewerHasPro && (
+        <GlassPanel title="Pro risk breakdown" className="space-y-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="glass-l1 rounded-xl p-3">
+              <p className="text-xs text-[#AAB6C7]">Risk to stop</p>
+              <p className="mt-1 text-sm font-semibold tabular-nums text-[#DC6868]">{price(risk)}</p>
+            </div>
+            {targetRiskRewards.map(({ level, ratio }) => (
+              <div key={level} className="glass-l1 rounded-xl p-3">
+                <p className="text-xs text-[#AAB6C7]">TP{level} risk-to-reward</p>
+                <p className="mt-1 text-sm font-semibold tabular-nums text-[#16A36A]">{ratio ? `1:${ratio}` : "—"}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-[#AAB6C7]">Risk-to-reward compares the distance from entry to each target against the distance from entry to the stop loss. It does not represent a realized return.</p>
+        </GlassPanel>
+      )}
 
       <EducationalRiskNote />
     </div>

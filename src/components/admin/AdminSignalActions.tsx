@@ -9,10 +9,12 @@ export function AdminSignalActions({
   signalId,
   status,
   targetLevels,
+  reviewPermissions,
 }: {
   signalId: string;
   status: SignalStatus;
   targetLevels: number[];
+  reviewPermissions?: { canReview: boolean; canApprove: boolean };
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -107,9 +109,11 @@ export function AdminSignalActions({
         </GlassButton>
       )}
       {status === "SUBMITTED_FOR_REVIEW" && <>
-        <GlassButton size="sm" variant="secondary" onClick={() => workflowAction("RETURN")} loading={loading}>Return</GlassButton>
-        <GlassButton size="sm" variant="danger" onClick={() => workflowAction("REJECT")} loading={loading}>Reject</GlassButton>
-        <GlassButton size="sm" variant="primary" onClick={() => workflowAction("APPROVE")} loading={loading}>Approve</GlassButton>
+        {reviewPermissions?.canReview !== false && <>
+          <GlassButton size="sm" variant="secondary" onClick={() => workflowAction("RETURN")} loading={loading}>Return</GlassButton>
+          <GlassButton size="sm" variant="danger" onClick={() => workflowAction("REJECT")} loading={loading}>Reject</GlassButton>
+        </>}
+        {reviewPermissions?.canApprove !== false && <GlassButton size="sm" variant="primary" onClick={() => workflowAction("APPROVE")} loading={loading}>Approve</GlassButton>}
       </>}
       {status === "APPROVED" && <GlassButton size="sm" variant="primary" onClick={handlePublish} loading={loading}>Publish approved</GlassButton>}
       {status === "ACTIVE" && (

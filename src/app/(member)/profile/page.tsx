@@ -9,6 +9,7 @@ import { NavIcon } from "@/components/ui/NavIcon";
 import { prisma } from "@/lib/db/client";
 import { InviteFriendsCard } from "@/components/dashboard/InviteFriendsCard";
 import { TelegramNotificationsCard } from "@/components/dashboard/TelegramNotificationsCard";
+import { InstallPwaCard } from "@/components/pwa/InstallPwaCard";
 
 export default async function ProfilePage() {
   const user = await requireAuth();
@@ -68,6 +69,7 @@ export default async function ProfilePage() {
         </div>
         <ProfileActions user={user} />
       </GlassCard>
+      <InstallPwaCard />
       <TelegramNotificationsCard linked={Boolean(referral?.telegramLinkedAt)} />
       {referral && <InviteFriendsCard referralLink={`${appUrl}/r/${referral.referralCode}`} referralCount={referral._count.referrals} />}
     </div>

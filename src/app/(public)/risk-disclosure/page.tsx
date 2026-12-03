@@ -1,11 +1,8 @@
 import React from "react";
-import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { createSeoMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "Risk Disclosure",
-  description: "Important risk disclosure for trading Forex, Cryptocurrencies, and Stocks.",
-};
+export const metadata = createSeoMetadata("Trading Risk Disclosure", "Read TRADElyx's risk disclosure for Forex, cryptocurrency, and stock analysis and signal information.", "/risk-disclosure");
 
 export default function RiskDisclosurePage() {
   return (

@@ -1,15 +1,11 @@
 import React from "react";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { MarketBadge } from "@/components/ui/Badges";
 import { SignalSetupChart } from "@/components/signals/SignalSetupChart";
+import { createSeoMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "Markets",
-  description:
-    "Explore Forex, Cryptocurrency, and Stock market signal coverage on Tradelyx.",
-};
+export const metadata = createSeoMetadata("Forex, Crypto & Stock Markets", "Explore TRADElyx coverage across currency pairs, digital assets, and global equities, including setup levels and typical timeframes.", "/markets");
 
 const MARKET_DETAILS = [
   {
@@ -60,6 +56,9 @@ export default function MarketsPage() {
             <div className="space-y-3">
               <MarketBadge market={m.code} />
               <h2 className="text-2xl font-bold text-[#F4F6FA]">{m.name}</h2>
+              <Link href={`/markets/${m.code === "FOREX" ? "forex" : m.code === "CRYPTO" ? "crypto" : "stocks"}`} className="inline-flex text-sm font-medium text-[#D6B46A] hover:text-[#F4F6FA]">
+                Explore {m.name} analysis <span aria-hidden="true" className="ml-1">→</span>
+              </Link>
               <p className="text-sm text-[#AAB6C7] leading-relaxed">
                 {m.description}
               </p>

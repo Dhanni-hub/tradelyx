@@ -1,11 +1,8 @@
 import React from "react";
-import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { createSeoMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions",
-  description: "Tradelyx Terms and Conditions of use.",
-};
+export const metadata = createSeoMetadata("Terms of Service", "Review the terms for using the TRADElyx signal research and membership platform.", "/terms");
 
 export default function TermsPage() {
   return (

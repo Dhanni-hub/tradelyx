@@ -24,6 +24,7 @@ const PERMISSIONS = [
   { code: "signals.submit_review", description: "Submit signals for review" },
   { code: "signals.review", description: "Return or reject submitted signals" },
   { code: "signals.approve", description: "Approve signals for publication" },
+  { code: "signals.approve_own", description: "Approve signals authored by the current analyst" },
   { code: "signals.publish", description: "Publish approved signals" },
   { code: "signals.cancel", description: "Cancel non-final or active signals" },
   { code: "analysts.manage", description: "Manage analyst profiles and team access" },

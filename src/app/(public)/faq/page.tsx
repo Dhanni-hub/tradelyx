@@ -1,11 +1,9 @@
 import React from "react";
-import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { FaqStructuredData } from "@/components/seo/StructuredData";
+import { createSeoMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "FAQ",
-  description: "Frequently asked questions about Tradelyx signals, pricing, charts, and security.",
-};
+export const metadata = createSeoMetadata("TRADElyx FAQ", "Answers about signal access, Free and Pro membership, payment terms, charts, and recorded outcomes.", "/faq");
 
 const FAQS = [
   {
@@ -37,6 +35,7 @@ const FAQS = [
 export default function FaqPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 space-y-10">
+      <FaqStructuredData items={FAQS.map(({ q, a }) => ({ question: q, answer: a }))} />
       <div className="text-center space-y-3">
         <span className="text-xs font-semibold uppercase tracking-widest text-[#4A9EFF]">
           Support

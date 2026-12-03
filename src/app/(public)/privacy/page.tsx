@@ -1,11 +1,8 @@
 import React from "react";
-import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { createSeoMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: "How Tradelyx collects, protects, and uses your personal data.",
-};
+export const metadata = createSeoMetadata("Privacy Policy", "Read how TRADElyx handles account, payment, referral, and Telegram connection information.", "/privacy");
 
 export default function PrivacyPage() {
   return (

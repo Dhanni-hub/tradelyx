@@ -3,8 +3,8 @@ import type { SignalStatus } from "@/types";
 export type ReviewAction = "APPROVE" | "REJECT" | "RETURN";
 
 export const TEAM_ROLE_PERMISSIONS = {
-  ANALYST: ["signals.read", "signals.create", "signals.edit_own", "signals.submit_review", "performance.view"],
-  SENIOR_ANALYST: ["signals.read", "signals.create", "signals.edit_own", "signals.submit_review", "performance.view"],
+  ANALYST: ["signals.read", "signals.create", "signals.edit_own", "signals.submit_review", "signals.approve_own", "performance.view"],
+  SENIOR_ANALYST: ["signals.read", "signals.create", "signals.edit_own", "signals.submit_review", "signals.approve_own", "performance.view"],
   REVIEWER: ["signals.read", "signals.review", "signals.approve", "signals.edit_any", "performance.view"],
   PUBLISHER: ["signals.read", "signals.publish", "signals.cancel", "performance.view"],
 } as const;
@@ -30,8 +30,8 @@ export function canTransitionSignal(from: SignalStatus, to: SignalStatus): boole
   return transitions[from]?.includes(to) ?? false;
 }
 
-export function mayApproveSignal(actorId: string, authorId: string): boolean {
-  return actorId !== authorId;
+export function mayApproveSignal(actorId: string, authorId: string, canApproveOwn = false): boolean {
+  return actorId !== authorId || canApproveOwn;
 }
 
 export function requiresReviewReason(action: ReviewAction): boolean {

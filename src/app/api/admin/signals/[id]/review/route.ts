@@ -24,7 +24,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     try { await submitSignalForReview(id, user.id, getClientIp(request)); return NextResponse.json({ ok: true }); }
     catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Could not submit signal" }, { status: 400 }); }
   }
-  const permission = action === "APPROVE" ? "signals.approve" : "signals.review";
+  const signal = action === "APPROVE"
+    ? await prisma.signal.findUnique({ where: { id }, select: { authorId: true } })
+    : null;
+  if (action === "APPROVE" && !signal) return NextResponse.json({ error: "Signal not found" }, { status: 404 });
+  const permission = action === "APPROVE"
+    ? signal?.authorId === user.id ? "signals.approve_own" : "signals.approve"
+    : "signals.review";
   if (!(await hasPermission(user.id, permission))) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     await reviewSignal(id, action, user.id, parsed.data.reason, getClientIp(request));

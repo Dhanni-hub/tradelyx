@@ -1,8 +1,11 @@
 import React from "react";
+import type { Metadata } from "next";
 import { requireAuth } from "@/lib/auth/session";
 import { hasProAccess } from "@/lib/auth/entitlement";
 import { prisma } from "@/lib/db/client";
 import { MemberShell } from "@/components/dashboard/MemberShell";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function MemberLayout({
   children,

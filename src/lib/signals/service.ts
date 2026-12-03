@@ -5,14 +5,84 @@ import { prisma } from "@/lib/db/client";
 import { generateSignalChartSvg } from "@/lib/charts/engine";
 import { audit } from "@/lib/audit/log";
 import type { SignalFormData } from "@/lib/signals/validation";
-import type { SignalOutcome } from "@/types";
+import type { AccessTier, Market, SignalOutcome } from "@/types";
 import { postSignalToTelegram } from "@/lib/telegram/signal-posts";
 import { sendAdminTelegramAlert } from "@/lib/telegram/admin-alerts";
 import { sendTelegramToUsers } from "@/lib/telegram/member-updates";
+import { hasPermission } from "@/lib/auth/session";
 import { formatSignalPrice } from "@/lib/signals/format-price";
+import { formatTelegramSignalMessage } from "@/lib/telegram/signal-message";
+import { getSignalTelegramAudienceWhere, type SignalAudience } from "@/lib/telegram/signal-audience";
 import type { Prisma } from "@prisma/client";
 import { canTransitionSignal, mayApproveSignal, requiresReviewReason, type ReviewAction } from "@/lib/signals/workflow";
 import { createSignalRevisionSnapshot } from "@/lib/signals/snapshot";
+
+type PriceValue = { toString(): string };
+interface TelegramSignalSource {
+  id: string;
+  accessTier: AccessTier;
+  direction: string;
+  timeframe: string;
+  entryPrice: PriceValue;
+  entryPriceHigh: PriceValue | null;
+  stopLoss: PriceValue;
+  reason: string | null;
+  analysis?: string | null;
+  market: { code: Market };
+  instrument: { symbol: string; pipDecimal: number };
+  targets: Array<{ level: number; price: PriceValue }>;
+}
+
+async function sendTieredSignalMessage(
+  signal: TelegramSignalSource,
+  details: { title: string; statusLine?: string; updateNote?: string; resultR?: number; exitPrice?: number | null }
+) {
+  try {
+    const entryValue = Number(signal.entryPrice);
+    const risk = Math.abs(entryValue - Number(signal.stopLoss));
+    const price = (value: PriceValue | number) => formatSignalPrice(value.toString(), signal.market.code, signal.instrument.symbol, signal.instrument.pipDecimal);
+    const targets = signal.targets.map((target) => ({ level: target.level, price: price(target.price) }));
+    const riskRewardByTarget = risk > 0
+      ? signal.targets.map((target) => `TP${target.level} R:R: 1:${(Math.abs(Number(target.price) - entryValue) / risk).toFixed(2)}`)
+      : [];
+    const url = `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/signals/${signal.id}`;
+    const audiences: SignalAudience[] = signal.accessTier === "PRO" ? ["PRO"] : ["FREE", "PRO"];
+
+    for (const audience of audiences) {
+      const where = getSignalTelegramAudienceWhere(signal.accessTier, audience, new Date());
+      if (!where) continue;
+      const recipients = await prisma.user.findMany({ where, select: { id: true } });
+      if (!recipients.length) continue;
+
+      const entry = `${price(signal.entryPrice)}${signal.entryPriceHigh ? ` – ${price(signal.entryPriceHigh)}` : ""}`;
+      const resultLine = details.resultR === undefined
+        ? undefined
+        : `Result: ${details.statusLine ?? "Closed"} · ${details.resultR >= 0 ? "+" : ""}${details.resultR.toFixed(2)}R${details.exitPrice ? ` · Exit: ${price(details.exitPrice)}` : ""}`;
+      const message = formatTelegramSignalMessage({
+        title: details.title,
+        symbol: signal.instrument.symbol,
+        market: signal.market.code,
+        direction: signal.direction,
+        access: signal.accessTier,
+        audience,
+        timeframe: signal.timeframe,
+        entry,
+        stopLoss: price(signal.stopLoss),
+        targets,
+        reason: signal.reason,
+        advancedAnalysis: signal.analysis,
+        riskRewardByTarget,
+        statusLine: details.statusLine,
+        resultLine,
+        updateNote: details.updateNote,
+        url,
+      });
+      await sendTelegramToUsers(recipients.map(({ id }) => id), message);
+    }
+  } catch (error) {
+    console.error("Could not send tiered Telegram signal update:", error instanceof Error ? error.message : "Unknown error");
+  }
+}
 
 async function createReviewNotification(
   tx: Prisma.TransactionClient,
@@ -212,8 +282,6 @@ export async function updateSignal(
   });
 
   const nextRevNum = (existing.revisions[0]?.revisionNum ?? 0) + 1;
-  let updateRecipientIds: string[] = [];
-
   const updated = await prisma.$transaction(async (tx) => {
     const claimed = await tx.signal.updateMany({ where: { id: signalId, status: existing.status }, data: { updatedAt: new Date() } });
     if (claimed.count !== 1) throw new Error("Signal changed while you were editing it. Reload and try again.");
@@ -277,7 +345,6 @@ export async function updateSignal(
             },
             select: { id: true },
           });
-      updateRecipientIds = eligibleUsers.map((user) => user.id);
       if (eligibleUsers.length) {
         const notification = await tx.notification.create({
           data: {
@@ -312,20 +379,11 @@ export async function updateSignal(
     ipAddress,
   });
 
-  if (existing.status === "ACTIVE" && updateRecipientIds.length) {
-    const price = (value: string) => formatSignalPrice(value, market.code, instrument.symbol, instrument.pipDecimal);
-    const message = [
-      `TRADElyx signal update · ${instrument.symbol} · ${market.code}`,
-      `${updated.direction} · ${updated.timeframe}`,
-      `Entry: ${price(updated.entryPrice.toString())}${updated.entryPriceHigh ? `–${price(updated.entryPriceHigh.toString())}` : ""}`,
-      `SL: ${price(updated.stopLoss.toString())}`,
-      ...updated.targets.map((target) => `TP${target.level}: ${price(target.price.toString())}`),
-      ...(updated.reason ? [`Reason: ${updated.reason.replace(/[\r\n]+/g, " ").slice(0, 280)}`] : []),
-      changeNote?.trim() ? `Update: ${changeNote.trim().replace(/[\r\n]+/g, " ").slice(0, 280)}` : "The active setup has changed.",
-      `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/signals/${signalId}`,
-      "Educational analysis, not financial advice.",
-    ].join("\n");
-    await sendTelegramToUsers(updateRecipientIds, message);
+  if (existing.status === "ACTIVE") {
+    await sendTieredSignalMessage(
+      { ...updated, market, instrument },
+      { title: "signal update", statusLine: "Active setup updated", updateNote: changeNote?.trim() || "The active setup has changed." },
+    );
   }
 
   return updated;
@@ -350,7 +408,10 @@ export async function reviewSignal(signalId: string, action: ReviewAction, actor
   const signal = await prisma.signal.findUnique({ where: { id: signalId }, include: { targets: true, revisions: { orderBy: { revisionNum: "desc" }, take: 1 }, instrument: true } });
   if (!signal) throw new Error("Signal not found");
   if (signal.status !== "SUBMITTED_FOR_REVIEW") throw new Error("Only submitted signals can be reviewed");
-  if (action === "APPROVE" && !mayApproveSignal(actorId, signal.authorId)) throw new Error("Authors cannot approve their own signals");
+  if (action === "APPROVE") {
+    const canApproveOwn = actorId === signal.authorId && await hasPermission(actorId, "signals.approve_own");
+    if (!mayApproveSignal(actorId, signal.authorId, canApproveOwn)) throw new Error("You do not have permission to approve this signal");
+  }
   if (requiresReviewReason(action) && reason.trim().length < 3) throw new Error("A reason of at least 3 characters is required");
   const nextStatus = action === "APPROVE" ? "APPROVED" : action === "REJECT" ? "REJECTED" : "RETURNED_FOR_CORRECTION";
   const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
@@ -386,8 +447,6 @@ export async function publishSignal(
 
   const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
   const now = new Date();
-  let notificationUserIds: string[] = [];
-
   const published = await prisma.$transaction(async (tx) => {
     const claimed = await tx.signal.updateMany({ where: { id: signalId, status: "APPROVED" }, data: { status: "ACTIVE", publishedAt: now } });
     if (claimed.count !== 1) throw new Error("Signal was already published or changed");
@@ -430,8 +489,6 @@ export async function publishSignal(
             },
             select: { id: true },
           });
-    notificationUserIds = eligibleUsers.map((eligible) => eligible.id);
-
     if (eligibleUsers.length > 0) {
       const notif = await tx.notification.create({
         data: {
@@ -469,19 +526,10 @@ export async function publishSignal(
 
   await postSignalToTelegram(signal.id, "PUBLISHED");
   await sendAdminTelegramAlert(`TRADElyx · Signal published\n${signal.instrument.symbol} · ${signal.market.code} · ${published.direction}\nAccess: ${published.accessTier}`);
-  const publicUrl = `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/signals/${signal.id}`;
-  const price = (value: { toString(): string }) => formatSignalPrice(value.toString(), signal.market.code, signal.instrument.symbol, signal.instrument.pipDecimal);
-  const telegramSignalMessage = [
-        `TRADElyx${published.accessTier === "PRO" ? " Pro" : ""} signal · ${signal.instrument.symbol} · ${signal.market.code}`,
-        `${published.direction} · ${signal.timeframe}`,
-        `Entry: ${price(signal.entryPrice)}${signal.entryPriceHigh ? `–${price(signal.entryPriceHigh)}` : ""}`,
-        `SL: ${price(signal.stopLoss)}`,
-        ...signal.targets.map((item) => `TP${item.level}: ${price(item.price)}`),
-        ...(signal.reason ? [`Reason: ${signal.reason.replace(/[\r\n]+/g, " ").slice(0, 280)}`] : []),
-        publicUrl,
-        "Educational analysis, not financial advice.",
-      ].join("\n");
-  await sendTelegramToUsers(notificationUserIds, telegramSignalMessage);
+  await sendTieredSignalMessage(
+    { ...published, market: signal.market, instrument: signal.instrument },
+    { title: "signal published", statusLine: "Setup is now active" },
+  );
 
   return published;
 }
@@ -497,7 +545,7 @@ export async function completeSignal(
     where: { id: signalId },
     include: {
       market: { select: { code: true } },
-      instrument: { select: { symbol: true } },
+      instrument: { select: { symbol: true, pipDecimal: true } },
       targets: true,
       revisions: { orderBy: { revisionNum: "desc" }, take: 1 },
     },
@@ -573,8 +621,11 @@ export async function completeSignal(
 
   await postSignalToTelegram(signalId, "CLOSED");
   await sendAdminTelegramAlert(`TRADElyx · Signal closed\n${signal.instrument.symbol} · ${signal.direction}\nOutcome: ${outcome} · ${resultR >= 0 ? "+" : ""}${resultR.toFixed(2)}R`);
-  const signalRecipients = await prisma.notificationDelivery.findMany({ where: { notification: { signalId } }, select: { userId: true } }).catch(() => []);
-  await sendTelegramToUsers(signalRecipients.map((item) => item.userId), `TRADElyx signal result\n${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}\n${outcome} · ${resultR >= 0 ? "+" : ""}${resultR.toFixed(2)}R\nEducational analysis, not financial advice.`);
+  const outcomeLabel = outcome === "STOP_LOSS" ? "Stop loss hit" : outcome === "MANUALLY_CLOSED" ? "Manually closed" : outcome === "BREAKEVEN" ? "Breakeven" : `${outcome} hit`;
+  await sendTieredSignalMessage(
+    { ...completed, market: signal.market, instrument: signal.instrument },
+    { title: "signal result", statusLine: outcomeLabel, resultR, exitPrice },
+  );
 
   return completed;
 }
@@ -593,7 +644,7 @@ export async function cancelSignal(
     where: { id: signalId },
     include: {
       market: { select: { code: true } },
-      instrument: { select: { symbol: true } },
+      instrument: { select: { symbol: true, pipDecimal: true } },
       targets: true,
       revisions: { orderBy: { revisionNum: "desc" }, take: 1 },
     },
@@ -640,8 +691,12 @@ export async function cancelSignal(
   });
 
   await sendAdminTelegramAlert(`TRADElyx · Signal cancelled\n${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}`);
-  const signalRecipients = await prisma.notificationDelivery.findMany({ where: { notification: { signalId } }, select: { userId: true } }).catch(() => []);
-  await sendTelegramToUsers(signalRecipients.map((item) => item.userId), `TRADElyx signal update\n${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}\nThis setup was cancelled.\nEducational analysis, not financial advice.`);
+  if (signal.status === "ACTIVE" && signal.publishedAt) {
+    await sendTieredSignalMessage(
+      { ...cancelled, market: signal.market, instrument: signal.instrument },
+      { title: "signal update", statusLine: "This setup was cancelled.", updateNote: cancelReason.trim() },
+    );
+  }
 
   return cancelled;
 }

@@ -1,25 +1,39 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { validateEnv } from "@/lib/env";
 import { ToastProvider } from "@/components/ui/Toast";
 import { RouteScrollReset } from "@/components/ui/RouteScrollReset";
+import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
+import { SiteStructuredData } from "@/components/seo/StructuredData";
+import { SITE_ORIGIN } from "@/lib/seo/site";
 
 validateEnv();
 
 export const metadata: Metadata = {
   title: {
-    default: "TRADElyx — See the Signal. Know the Move.",
+    default: "TRADElyx – Forex, Crypto & Stock Trading Signals and Market Analysis",
     template: "%s | TRADElyx",
   },
   description:
-    "Trading signals for Forex, Crypto and Stocks. Clear setups for better-informed decisions.",
+    "Explore structured Forex, cryptocurrency and stock market analysis with TRADElyx. Discover analyst-reviewed trading setups, defined entry levels, stop losses, profit targets and transparent signal history.",
   keywords: ["trading signals", "forex signals", "crypto signals", "stock signals"],
-  metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(SITE_ORIGIN),
+  alternates: { canonical: SITE_ORIGIN },
+  verification: process.env.GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+    : undefined,
   applicationName: "TRADElyx",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "TRADElyx" },
   robots: { index: true, follow: true },
   openGraph: {
-    title: "TRADElyx",
-    description: "See the Signal. Know the Move.",
+    title: "TRADElyx – Trading Intelligence & Signals",
+    description: "Structured Forex, cryptocurrency and stock market analysis with transparent signal history.",
+    url: SITE_ORIGIN,
     type: "website",
     siteName: "TRADElyx",
   },
@@ -27,7 +41,14 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "TRADElyx | Structured Trading Signals",
     description: "Clear Forex, Crypto and Stock setups with defined risk levels.",
+      images: ["/opengraph-image"],
   },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0A0A0C",
 };
 
 export default function RootLayout({
@@ -37,7 +58,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body><ToastProvider><RouteScrollReset />{children}</ToastProvider></body>
+      <body><ToastProvider><SiteStructuredData /><ServiceWorkerRegister /><RouteScrollReset />{children}</ToastProvider></body>
     </html>
   );
 }

@@ -1,12 +1,9 @@
 import React from "react";
-import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { NavIcon } from "@/components/ui/NavIcon";
+import { createSeoMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "About",
-  description: "About Tradelyx — our philosophy, transparency standards, and platform boundaries.",
-};
+export const metadata = createSeoMetadata("About TRADElyx", "Learn about TRADElyx, our signal research process, transparency practices, and platform limits.", "/about");
 
 export default function AboutPage() {
   return (

@@ -8,9 +8,14 @@ import { formatRegionalDate } from "@/lib/regions";
 
 export default async function SignalReviewQueuePage() {
   const user = await requireAdmin();
-  if (!(await hasPermission(user.id, "signals.review")) && !(await hasPermission(user.id, "signals.approve"))) redirect("/dashboard");
+  const [canReview, canApprove, canApproveOwn] = await Promise.all([
+    hasPermission(user.id, "signals.review"),
+    hasPermission(user.id, "signals.approve"),
+    hasPermission(user.id, "signals.approve_own"),
+  ]);
+  if (!canReview && !canApprove && !canApproveOwn) redirect("/dashboard");
   const signals = await prisma.signal.findMany({
-    where: { status: "SUBMITTED_FOR_REVIEW" },
+    where: { status: "SUBMITTED_FOR_REVIEW", ...(!canReview && !canApprove ? { authorId: user.id } : {}) },
     include: { market: { select: { code: true } }, instrument: { select: { symbol: true } }, targets: { select: { level: true }, orderBy: { level: "asc" } }, revisions: { orderBy: { revisionNum: "desc" }, take: 1 } },
     orderBy: { updatedAt: "asc" }, take: 100,
   });
@@ -22,7 +27,15 @@ export default async function SignalReviewQueuePage() {
       <p className="text-xs text-[#AAB6C7]">Submitted {formatRegionalDate(signal.updatedAt, { dateStyle: "medium", timeStyle: "short" })} · {signal.timeframe} · By {authors.find((author) => author.id === signal.authorId)?.analystProfile?.displayName ?? authors.find((author) => author.id === signal.authorId)?.name ?? "Unknown user"}</p>
       {signal.reason && <p className="text-sm text-[#D0D5DB]">{signal.reason}</p>}
       {signal.revisions[0]?.changeNote && <p className="text-xs text-[#AAB6C7]">Latest change: {signal.revisions[0].changeNote}</p>}
-      <AdminSignalActions signalId={signal.id} status={signal.status} targetLevels={signal.targets.map((target) => target.level)} />
+      <AdminSignalActions
+        signalId={signal.id}
+        status={signal.status}
+        targetLevels={signal.targets.map((target) => target.level)}
+        reviewPermissions={{
+          canReview,
+          canApprove: signal.authorId === user.id ? canApproveOwn : canApprove,
+        }}
+      />
     </GlassCard>)}
   </section>;
 }

@@ -11,8 +11,9 @@ describe("signal review workflow", () => {
     expect(canTransitionSignal("TP1_HIT", "CANCELLED")).toBe(false);
   });
 
-  it("blocks self-approval and requires reasons for rejection or correction", () => {
+  it("requires the own-approval permission and requires reasons for rejection or correction", () => {
     expect(mayApproveSignal("author", "author")).toBe(false);
+    expect(mayApproveSignal("author", "author", true)).toBe(true);
     expect(mayApproveSignal("reviewer", "author")).toBe(true);
     expect(requiresReviewReason("REJECT")).toBe(true);
     expect(requiresReviewReason("RETURN")).toBe(true);

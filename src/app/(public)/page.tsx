@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { AccessBadge, MarketBadge, SignalStatusBadge } from "@/components/ui/Badges";
 import { CandlestickSetupPreview } from "@/components/signals/CandlestickSetupPreview";
@@ -7,8 +8,15 @@ import type { ChartInput } from "@/types";
 import { getPublicProPricing } from "@/lib/plans/public-pricing";
 import { formatNgn } from "@/lib/payments/paystack";
 import { getPerformanceStats } from "@/lib/performance/stats";
+import { createSeoMetadata } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
+const homeTitle = "TRADElyx – Forex, Crypto & Stock Trading Signals and Market Analysis";
+const homeDescription = "Explore structured Forex, cryptocurrency and stock market analysis with TRADElyx. Discover analyst-reviewed trading setups, defined entry levels, stop losses, profit targets and transparent signal history.";
+export const metadata: Metadata = {
+  ...createSeoMetadata(homeTitle, homeDescription, "/"),
+  title: { absolute: homeTitle },
+};
 
 const SAMPLE_CHART_INPUT: ChartInput = {
   instrument: "EURUSD",

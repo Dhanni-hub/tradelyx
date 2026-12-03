@@ -32,6 +32,11 @@ export function PublicFooter({ isAuthenticated = false }: { isAuthenticated?: bo
                 </Link>
               </li>
               <li>
+                <Link href="/performance" className="hover:text-[#F4F6FA] transition-colors">
+                  Signal Performance
+                </Link>
+              </li>
+              <li>
                 <Link href="/how-it-works" className="hover:text-[#F4F6FA] transition-colors">
                   How It Works
                 </Link>
@@ -56,7 +61,7 @@ export function PublicFooter({ isAuthenticated = false }: { isAuthenticated?: bo
             <ul className="space-y-2.5 text-sm text-[#AAB6C7]">
               <li>
                 <Link href="/about" className="hover:text-[#F4F6FA] transition-colors">
-                  About Tradelyx
+                  About TRADElyx
                 </Link>
               </li>
               <li>
@@ -94,6 +99,11 @@ export function PublicFooter({ isAuthenticated = false }: { isAuthenticated?: bo
                 </Link>
               </li>
               <li>
+                <Link href="/risk-management" className="hover:text-[#F4F6FA] transition-colors">
+                  Risk Management Guide
+                </Link>
+              </li>
+              <li>
                 <Link href="/risk-disclosure" className="hover:text-[#F4F6FA] transition-colors">
                   Risk Disclosure
                 </Link>
@@ -105,9 +115,9 @@ export function PublicFooter({ isAuthenticated = false }: { isAuthenticated?: bo
         <hr className="divider-glass my-8" />
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#AAB6C7]">
-          <p>© 2026 Tradelyx. All rights reserved.</p>
+          <p>© 2026 TRADElyx. All rights reserved.</p>
           <p>
-            Tradelyx is an informational trading-signals platform, not a broker,
+            TRADElyx is an informational trading-signals platform, not a broker,
             exchange, or financial advisor.
           </p>
         </div>

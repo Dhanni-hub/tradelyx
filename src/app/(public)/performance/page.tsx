@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { DirectionBadge, MarketBadge, SignalStatusBadge } from "@/components/ui/Badges";
@@ -6,13 +5,11 @@ import { RiskDisclosure } from "@/components/ui/RiskDisclosure";
 import type { Market } from "@/types";
 import { getPerformanceStats, getPerformanceWindowStart } from "@/lib/performance/stats";
 import { formatRegionalDate } from "@/lib/regions";
+import { BreadcrumbStructuredData } from "@/components/seo/StructuredData";
+import { createSeoMetadata } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = {
-  title: "Signal Performance",
-  description: "A transparent, database-backed record of closed TRADElyx trading setups and results.",
-  robots: { index: true, follow: true },
-};
+export const metadata = createSeoMetadata("Signal Performance & Results", "Review recorded TRADElyx signal outcomes, calculation methods, market breakdowns, and historical wins and losses.", "/performance");
 
 const PERIODS = [
   { key: "7d", label: "7d", days: 7 },
@@ -64,6 +61,7 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
   const filters = (nextPeriod: string, nextMarket: string, nextData: string) => `/performance?${new URLSearchParams({ period: nextPeriod, ...(nextMarket ? { market: nextMarket } : {}), ...(nextData === "backtested" ? { data: nextData } : {}) })}`;
 
   return <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 pb-20 sm:px-6 lg:px-8">
+    <BreadcrumbStructuredData items={[{ name: "Home", path: "/" }, { name: "Performance", path: "/performance" }]} />
     <header className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-widest text-[#D6B46A]">Transparent record</p>
       <h1 className="text-3xl font-bold text-[#F4F6FA] sm:text-4xl">Signal performance</h1>

@@ -134,12 +134,16 @@ export async function hasPermission(
 ): Promise<boolean> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { role: true, isActive: true },
+    select: { role: true, isActive: true, teamRole: true },
   });
 
   if (!user || !user.isActive) return false;
   if (user.role === "SUPER_ADMIN") return true;
   if (user.role !== "ADMIN") return false;
+  if (
+    permissionCode === "signals.approve_own" &&
+    (user.teamRole === "ANALYST" || user.teamRole === "SENIOR_ANALYST")
+  ) return true;
 
   const aliases: Record<string, string[]> = {
     "signals.read": ["SIGNALS_READ"],
@@ -148,6 +152,7 @@ export async function hasPermission(
     "signals.publish": ["SIGNALS_PUBLISH"],
     "signals.cancel": ["SIGNALS_PUBLISH"],
     "signals.approve": ["SIGNALS_PUBLISH"],
+    "signals.approve_own": ["SIGNALS_CREATE"],
     "signals.review": ["SIGNALS_PUBLISH"],
     "signals.submit_review": ["SIGNALS_CREATE", "SIGNALS_UPDATE"],
     "performance.view": ["SIGNALS_READ"],
@@ -165,14 +170,19 @@ export async function hasPermission(
 }
 
 export async function getUserPermissionCodes(userId: string): Promise<string[]> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true, teamRole: true } });
   if (!user?.isActive) return [];
   if (user.role === "SUPER_ADMIN") return Object.keys(PERMISSIONS);
   const grants = await prisma.adminPermission.findMany({
     where: { userId, revokedAt: null },
     select: { permission: { select: { code: true } } },
   });
-  return grants.map((grant) => grant.permission.code);
+  const codes = grants.map((grant) => grant.permission.code);
+  const mayApproveOwn =
+    user.teamRole === "ANALYST" ||
+    user.teamRole === "SENIOR_ANALYST" ||
+    codes.some((code) => code === "signals.create" || code === "SIGNALS_CREATE");
+  return [...new Set([...codes, ...(mayApproveOwn ? ["signals.approve_own"] : [])])];
 }
 
 /** Require a specific permission for an admin action */

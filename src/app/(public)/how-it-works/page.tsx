@@ -1,14 +1,11 @@
 import React from "react";
 import Link from "next/link";
-import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { NavIcon } from "@/components/ui/NavIcon";
+import { BreadcrumbStructuredData } from "@/components/seo/StructuredData";
+import { createSeoMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "How It Works",
-  description:
-    "Learn how Tradelyx analysts structure, publish, and track Forex, Crypto, and Stock trading signals.",
-};
+export const metadata = createSeoMetadata("How TRADElyx Works", "See how analysts draft, review, publish, update, and record Forex, crypto, and stock signal setups.", "/how-it-works");
 
 const LIFECYCLE = [
   {
@@ -31,6 +28,7 @@ const LIFECYCLE = [
 export default function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-14 sm:px-6 space-y-14">
+      <BreadcrumbStructuredData items={[{ name: "Home", path: "/" }, { name: "How It Works", path: "/how-it-works" }]} />
       <div className="text-center space-y-4">
         <div className="flex justify-center mb-4">
           <NavIcon name="signals" className="size-7 text-[#8FC7B8]" />
