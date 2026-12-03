@@ -26,7 +26,7 @@ export default async function NewSignalPage() {
           Create Signal
         </h1>
         <p className="text-sm text-[#AAB6C7] mt-1">
-          Configure levels and preview the deterministic setup illustration before saving.
+          Configure levels and preview the setup before saving. New signals start as private drafts; only an approved signal becomes visible to members and triggers Telegram delivery when published.
         </p>
       </div>
 

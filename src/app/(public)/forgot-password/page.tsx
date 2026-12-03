@@ -10,17 +10,27 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
+    setError(null);
     setLoading(true);
     try {
-      await fetch("/api/auth/forgot-password", {
+      const response = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
       });
+      const result = await response.json().catch(() => null) as { error?: string; message?: string } | null;
+      if (!response.ok) {
+        setError(result?.error ?? "We couldn't process this request. Please try again.");
+        return;
+      }
       setSent(true);
+    } catch {
+      setError("We couldn't reach the server. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -40,8 +50,7 @@ export default function ForgotPasswordPage() {
         {sent ? (
           <div className="text-center space-y-4 py-4">
             <p className="text-sm text-[#16A36A]">
-              If an account matches <strong>{email}</strong>, password reset
-              instructions have been prepared.
+              If <strong>{email}</strong> matches an active account, reset instructions will be sent. Check your inbox and spam folder. If no email arrives, contact support.
             </p>
             <Link
               href="/login"
@@ -60,11 +69,17 @@ export default function ForgotPasswordPage() {
               onChange={(e) => setEmail(e.target.value)}
               required
             />
+            {error && (
+              <p role="alert" className="rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-200">
+                {error}
+              </p>
+            )}
             <GlassButton
               type="submit"
               variant="primary"
               className="w-full py-3"
               loading={loading}
+              disabled={loading}
             >
               Send Reset Link
             </GlassButton>

@@ -54,7 +54,10 @@ export async function postSignalToTelegram(signalId: string, event: PostEvent): 
   try {
     const token = process.env.TELEGRAM_BOT_TOKEN;
     const chatId = process.env.TELEGRAM_CHANNEL_ID;
-    if (!token || !chatId) return;
+    if (!token || !chatId) {
+      console.error(`Telegram ${event.toLowerCase()} post skipped: required bot configuration is missing.`);
+      return;
+    }
 
     await prisma.signalTelegramPost.create({ data: { signalId, event, status: "PENDING" } });
     claimed = true;

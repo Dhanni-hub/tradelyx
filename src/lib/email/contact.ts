@@ -1,5 +1,5 @@
-import nodemailer from "nodemailer";
 import { prisma } from "@/lib/db/client";
+import { createEmailTransport } from "@/lib/email/transport";
 
 interface ContactEmail {
   name: string;
@@ -9,21 +9,9 @@ interface ContactEmail {
 }
 
 export async function sendContactToAdmins(input: ContactEmail) {
-  const host = process.env.EMAIL_SERVER_HOST;
-  const port = Number(process.env.EMAIL_SERVER_PORT ?? "587");
-  const from = process.env.EMAIL_FROM;
-  const user = process.env.EMAIL_SERVER_USER;
-  const password = process.env.EMAIL_SERVER_PASSWORD;
-  if (!host || !from || !user || !password || !Number.isInteger(port)) {
-    throw new Error("Support email is not configured yet. Please use WhatsApp support or try again later.");
-  }
-
-  const transport = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    auth: { user, pass: password },
-  });
+  const { from, transport } = createEmailTransport(
+    "Support email is not configured yet. Please use WhatsApp support or try again later."
+  );
   const admins = await prisma.user.findMany({
     where: { isActive: true, role: { in: ["ADMIN", "SUPER_ADMIN"] } },
     select: { email: true },

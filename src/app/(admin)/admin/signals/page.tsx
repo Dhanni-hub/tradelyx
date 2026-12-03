@@ -33,7 +33,7 @@ export default async function AdminSignalsPage() {
             Manage Signals
           </h1>
           <p className="text-sm text-[#AAB6C7] mt-1">
-            Create, preview, publish, and track signal outcomes.
+            Drafts stay private. Submit for review, approve, then publish to show members and send the configured Telegram update.
           </p>
         </div>
         <Link
@@ -47,7 +47,7 @@ export default async function AdminSignalsPage() {
       <div className="space-y-3">
         {signals.length === 0 ? (
           <GlassCard level={1} className="p-8 text-center text-sm text-[#AAB6C7]">
-            No signals created yet. Click &ldquo;+ Create Signal&rdquo; to publish your first setup.
+            No signals created yet. Click &ldquo;+ Create Signal&rdquo; to save your first draft, then submit, approve, and publish it.
           </GlassCard>
         ) : (
           signals.map((sig) => (

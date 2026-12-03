@@ -20,6 +20,11 @@ export function generateSecureToken(bytes = 32): string {
   return crypto.randomBytes(bytes).toString("hex");
 }
 
+/** Hash high-entropy password-reset tokens before storing them in the database. */
+export function hashResetToken(token: string): string {
+  return crypto.createHash("sha256").update(token, "utf8").digest("hex");
+}
+
 export function normalizeEmail(email: string): string {
   return email.toLowerCase().trim();
 }
