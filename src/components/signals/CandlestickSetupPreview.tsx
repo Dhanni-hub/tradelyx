@@ -11,8 +11,9 @@ const CANDLE_SHAPE = [
 
 export function CandlestickSetupPreview({ input, compact = false }: { input: ChartInput; compact?: boolean }) {
   const levels = [input.stopLoss, input.entryPrice, ...input.targets.map((target) => target.price)];
-  const low = Math.min(...levels);
-  const high = Math.max(...levels);
+  const domainLevels = input.entryPriceHigh === null ? levels : [...levels, input.entryPriceHigh];
+  const low = Math.min(...domainLevels);
+  const high = Math.max(...domainLevels);
   const span = Math.max(high - low, Math.abs(input.entryPrice) * 0.012, 0.0001);
   const plotTop = compact ? 5 : 18;
   const plotBottom = compact ? 47 : 170;
@@ -31,6 +32,16 @@ export function CandlestickSetupPreview({ input, compact = false }: { input: Cha
         <rect x="0.5" y="0.5" width="399" height="209" rx="14" fill="#0B0B0D" stroke="rgba(255,255,255,.09)" />
         {[44, 78, 112, 146].map((line) => <line key={line} x1="34" x2="386" y1={line} y2={line} stroke="rgba(255,255,255,.055)" />)}
       </>}
+      {!compact && input.entryPriceHigh !== null && (
+        <rect
+          x="34"
+          y={Math.min(y(input.entryPrice), y(input.entryPriceHigh))}
+          width="352"
+          height={Math.max(2, Math.abs(y(input.entryPrice) - y(input.entryPriceHigh)))}
+          fill="#4A9EFF"
+          fillOpacity="0.11"
+        />
+      )}
       {levels.map((price, index) => {
         const yy = y(price);
         const isEntry = index === 1;

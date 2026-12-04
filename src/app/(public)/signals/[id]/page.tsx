@@ -13,7 +13,8 @@ import {
   SignalStatusBadge,
 } from "@/components/ui/Badges";
 import { EducationalRiskNote } from "@/components/ui/EducationalRiskNote";
-import { SignalSetupChart } from "@/components/signals/SignalSetupChart";
+import { CandlestickSetupPreview } from "@/components/signals/CandlestickSetupPreview";
+import { LiveMarketCandles } from "@/components/signals/LiveMarketCandles";
 import { ExportChartButton } from "@/components/signals/ExportChartButton";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { CopySignalButton } from "@/components/signals/CopySignalButton";
@@ -103,6 +104,11 @@ export default async function SignalDetailPage({
           </Link>
         </GlassCard>
 
+        <LiveMarketCandles
+          market={signal.market}
+          instrument={signal.instrument}
+          timeframe={signal.timeframe}
+        />
         <EducationalRiskNote />
       </div>
     );
@@ -195,8 +201,30 @@ export default async function SignalDetailPage({
         <div><p className="text-sm font-semibold text-[#F4F6FA]">{signal.analyst.displayName}</p><p className="text-xs text-[#AAB6C7]">{signal.analyst.specialisation}</p>{signal.analyst.biography && <p className="mt-1 max-w-2xl text-xs text-[#AAB6C7]">{signal.analyst.biography}</p>}</div>
       </GlassCard>}
 
-      {/* Setup Chart */}
-      <SignalSetupChart input={chartInput} />
+      <LiveMarketCandles
+        market={signal.market}
+        instrument={signal.instrument}
+        timeframe={signal.timeframe}
+      />
+
+      {/* Candles are illustrative; every level uses the permission-filtered signal values above. */}
+      <figure className="glass-l2 min-w-0 overflow-hidden rounded-2xl border border-white/10 p-3 sm:p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+          <div>
+            <h2 className="text-base font-semibold text-[#F4F6FA]">Signal setup candles</h2>
+            <p className="mt-1 text-xs text-[#AAB6C7]">Entry, stop and targets from this published setup</p>
+          </div>
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs text-[#AAB6C7]">
+            Setup illustration
+          </span>
+        </div>
+        <div className="overflow-hidden rounded-xl border border-white/10">
+          <CandlestickSetupPreview input={chartInput} />
+        </div>
+        <figcaption className="px-2 pt-2 text-xs leading-relaxed text-[#858E9A]">
+          Illustrative candles mapped to the published entry, stop loss and targets. Use the live market chart above to view current market activity.
+        </figcaption>
+      </figure>
 
       {/* Price Levels & Analysis */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

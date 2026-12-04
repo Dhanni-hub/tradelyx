@@ -20,24 +20,24 @@ export default async function EditSignalPage({
     : canEditAny || (existing.authorId === user.id && await hasPermission(user.id, "signals.edit_own"));
   if (!canEdit) notFound();
 
-  const [signal, markets, instruments] = await Promise.all([
-    prisma.signal.findUnique({
-      where: { id },
-      include: { targets: { orderBy: { level: "asc" } } },
-    }),
+  const signal = await prisma.signal.findUnique({
+    where: { id },
+    include: { targets: { orderBy: { level: "asc" } } },
+  });
+  if (!signal) notFound();
+
+  const [markets, instruments] = await Promise.all([
     prisma.market.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },
       select: { id: true, code: true, name: true },
     }),
     prisma.instrument.findMany({
-      where: { isActive: true },
+      where: { OR: [{ isActive: true }, { id: signal.instrumentId }] },
       orderBy: { sortOrder: "asc" },
       include: { market: { select: { code: true } } },
     }),
   ]);
-
-  if (!signal) notFound();
 
   const tp1 = signal.targets.find((t) => t.level === 1)?.price.toString() ?? "";
   const tp2 = signal.targets.find((t) => t.level === 2)?.price.toString() ?? "";

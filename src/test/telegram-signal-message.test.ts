@@ -28,7 +28,7 @@ describe("tiered Telegram signal delivery", () => {
   it("sends Free users signal levels and update context without Pro analysis", () => {
     const text = formatTelegramSignalMessage({ ...messageInput, audience: "FREE" });
     expect(text).toContain("Entry: 1.0850");
-    expect(text).toContain("SL: 1.0800");
+    expect(text).toContain("Stop loss: 1.0800");
     expect(text).toContain("TP1: 1.0950");
     expect(text).toContain("Update: Target raised after review");
     expect(text).not.toContain("Advanced analysis");
