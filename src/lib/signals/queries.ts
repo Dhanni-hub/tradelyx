@@ -26,9 +26,35 @@ export async function getSignalsForUser(options: GetSignalsOptions) {
   const accessibleTiers = await getAccessibleTiers(userId);
   const closedStatuses = ["TP1_HIT", "TP2_HIT", "TP3_HIT", "SL_HIT", "CLOSED_MANUAL", "COMPLETED"] as const;
 
+  let historyDays = 7;
+  if (accessibleTiers.includes("PRO") && userId) {
+    const subscription = await prisma.subscription.findFirst({
+      where: {
+        userId,
+        plan: { code: "PRO" },
+        status: { in: ["ACTIVE", "COMPLIMENTARY"] },
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { expiresAt: "desc" },
+      select: { planVersion: { select: { historyDays: true } } },
+    });
+    historyDays = subscription?.planVersion.historyDays ?? 30;
+  } else {
+    const freePlan = await prisma.plan.findUnique({
+      where: { code: "FREE" },
+      select: { currentVersion: { select: { historyDays: true } } },
+    });
+    historyDays = freePlan?.currentVersion?.historyDays ?? 7;
+  }
+
+  const historyCutoff = new Date(Date.now() - Math.max(1, historyDays) * 24 * 60 * 60 * 1000);
+  const isHistoryQuery = status !== "ACTIVE";
+
   const signals = await prisma.signal.findMany({
     where: {
       status: status === "CLOSED" || status === "COMPLETED" ? { in: [...closedStatuses] } : status,
+      publishedAt: { not: null },
+      ...(isHistoryQuery ? { closedAt: { gte: historyCutoff } } : {}),
       ...(market
         ? { market: { code: market as "FOREX" | "CRYPTO" | "STOCKS" } }
         : {}),
@@ -48,9 +74,6 @@ export async function getSignalsForUser(options: GetSignalsOptions) {
       signal.accessTier === "PRO" && !accessibleTiers.includes("PRO");
 
     if (isProLocked) {
-      const firstTarget = signal.targets.find((target) => target.level === 1);
-      const risk = Math.abs(Number(signal.entryPrice) - Number(signal.stopLoss));
-      const reward = firstTarget ? Math.abs(Number(firstTarget.price) - Number(signal.entryPrice)) : 0;
       return {
         id: signal.id,
         market: signal.market.code,
@@ -60,12 +83,6 @@ export async function getSignalsForUser(options: GetSignalsOptions) {
         accessTier: signal.accessTier,
         entryType: signal.entryType,
         timeframe: signal.timeframe,
-        status: signal.status,
-        outcome: signal.outcome,
-        isBacktested: signal.isBacktested,
-        closedAt: signal.closedAt,
-        resultR: signal.resultR?.toString() ?? null,
-        riskRewardRatio: risk > 0 && reward > 0 ? Number((reward / risk).toFixed(4)) : null,
         publishedAt: signal.publishedAt,
         createdAt: signal.createdAt,
         updatedAt: signal.updatedAt,
@@ -119,7 +136,7 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
   const accessibleTiers = await getAccessibleTiers(userId);
 
   const signal = await prisma.signal.findUnique({
-    where: { id: signalId, status: { in: PUBLIC_SIGNAL_STATUSES } },
+    where: { id: signalId, status: { in: PUBLIC_SIGNAL_STATUSES }, publishedAt: { not: null } },
     include: {
       market: { select: { code: true, name: true } },
       instrument: { select: { symbol: true, name: true, pipDecimal: true } },
@@ -152,7 +169,7 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
   const publicAnalyst = analyst?.isActive ? { displayName: analyst.displayName, profileImageUrl: analyst.profileImageUrl, specialisation: analyst.specialisation, biography: analyst.biography } : null;
 
   const isProLocked =
-    signal.status === "ACTIVE" && signal.accessTier === "PRO" && !accessibleTiers.includes("PRO");
+    signal.accessTier === "PRO" && !accessibleTiers.includes("PRO");
   const viewerHasPro = accessibleTiers.includes("PRO");
 
   if (isProLocked) {
@@ -163,20 +180,14 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
       instrumentName: signal.instrument.name,
       direction: signal.direction,
       accessTier: signal.accessTier,
-      entryType: signal.entryType,
       timeframe: signal.timeframe,
-      status: signal.status,
-      outcome: signal.outcome,
-      isBacktested: signal.isBacktested,
-      closedAt: signal.closedAt,
-      resultR: signal.resultR?.toString() ?? null,
       publishedAt: signal.publishedAt,
       createdAt: signal.createdAt,
       updatedAt: signal.updatedAt,
       isLocked: true as const,
       viewerHasPro: false,
       analyst: publicAnalyst,
-      // Protected fields strictly omitted/null:
+      // Do not return Pro prices, status/outcome, results, analysis, or history.
       entryPrice: null,
       entryPriceHigh: null,
       stopLoss: null,
@@ -185,9 +196,6 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
       latestChartSvg: null,
       revisions: [],
       pipDecimal: signal.instrument.pipDecimal,
-      cancelReason: null,
-      completedAt: null,
-      cancelledAt: null,
     };
   }
 
@@ -201,6 +209,7 @@ export async function getSignalDetail(signalId: string, userId: string | null) {
     entryType: signal.entryType,
     entryPrice: signal.entryPrice.toString(),
     entryPriceHigh: signal.entryPriceHigh?.toString() ?? null,
+    actualEntryPrice: signal.actualEntryPrice?.toString() ?? null,
     stopLoss: signal.stopLoss.toString(),
     timeframe: signal.timeframe,
     analysis: viewerHasPro ? signal.analysis : null,

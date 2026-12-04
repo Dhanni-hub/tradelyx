@@ -13,6 +13,9 @@ export async function hasProAccess(userId: string): Promise<boolean> {
   const sub = await prisma.subscription.findFirst({
     where: {
       userId,
+      // Active subscriptions to Free (or any future non-Pro plan) do not grant
+      // access to Pro signal levels.
+      plan: { code: "PRO" },
       status: { in: ["ACTIVE", "COMPLIMENTARY"] },
       expiresAt: { gt: now },
     },

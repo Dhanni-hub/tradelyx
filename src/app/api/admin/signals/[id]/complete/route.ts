@@ -14,6 +14,7 @@ const completeSchema = z.object({
     "MANUALLY_CLOSED",
   ]),
   exitPrice: z.number().positive().finite().optional(),
+  actualEntryPrice: z.number().positive().finite().optional(),
 });
 
 export async function POST(
@@ -48,7 +49,8 @@ export async function POST(
       parsed.data.outcome,
       parsed.data.exitPrice ?? null,
       user.id,
-      getClientIp(request)
+      getClientIp(request),
+      parsed.data.actualEntryPrice ?? null
     );
     return NextResponse.json({ signal });
   } catch (err) {

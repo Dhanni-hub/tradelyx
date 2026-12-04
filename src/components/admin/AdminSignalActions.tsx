@@ -9,11 +9,15 @@ export function AdminSignalActions({
   signalId,
   status,
   targetLevels,
+  requiresActualEntryPrice = false,
+  telegramRetryEvents = [],
   reviewPermissions,
 }: {
   signalId: string;
   status: SignalStatus;
   targetLevels: number[];
+  requiresActualEntryPrice?: boolean;
+  telegramRetryEvents?: string[];
   reviewPermissions?: { canReview: boolean; canApprove: boolean };
 }) {
   const router = useRouter();
@@ -47,14 +51,14 @@ export function AdminSignalActions({
     finally { setLoading(false); }
   }
 
-  async function handleComplete(outcome: string, exitPrice?: number) {
+  async function handleComplete(outcome: string, exitPrice?: number, actualEntryPrice?: number) {
     setLoading(true);
     setError(null);
     try {
       const response = await fetch(`/api/admin/signals/${signalId}/complete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ outcome, ...(exitPrice === undefined ? {} : { exitPrice }) }),
+        body: JSON.stringify({ outcome, ...(exitPrice === undefined ? {} : { exitPrice }), ...(actualEntryPrice === undefined ? {} : { actualEntryPrice }) }),
       });
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) {
@@ -69,7 +73,27 @@ export function AdminSignalActions({
     }
   }
 
+  function askActualEntryPrice(): number | null | undefined {
+    if (!requiresActualEntryPrice) return undefined;
+    const value = window.prompt("Enter the actual LIMIT fill price:");
+    if (value === null) return null;
+    const actualEntryPrice = Number(value);
+    if (!Number.isFinite(actualEntryPrice) || actualEntryPrice <= 0) {
+      setError("Enter a valid positive actual fill price.");
+      return null;
+    }
+    return actualEntryPrice;
+  }
+
+  function closeAtOutcome(outcome: string) {
+    const actualEntryPrice = askActualEntryPrice();
+    if (actualEntryPrice === null) return;
+    void handleComplete(outcome, undefined, actualEntryPrice);
+  }
+
   function closeManually() {
+    const actualEntryPrice = askActualEntryPrice();
+    if (actualEntryPrice === null) return;
     const value = window.prompt("Enter the actual exit price:");
     if (value === null) return;
     const exitPrice = Number(value);
@@ -77,20 +101,50 @@ export function AdminSignalActions({
       setError("Enter a valid positive exit price.");
       return;
     }
-    void handleComplete("MANUALLY_CLOSED", exitPrice);
+    void handleComplete("MANUALLY_CLOSED", exitPrice, actualEntryPrice);
   }
 
   async function handleCancel() {
     const reason = window.prompt("Enter cancellation reason (recorded in history):");
-    if (!reason) return;
+    if (!reason?.trim()) return;
     setLoading(true);
+    setError(null);
     try {
-      await fetch(`/api/admin/signals/${signalId}/cancel`, {
+      const response = await fetch(`/api/admin/signals/${signalId}/cancel`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ cancelReason: reason }),
       });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) {
+        setError(result.error ?? "Could not cancel signal.");
+        return;
+      }
       router.refresh();
+    } catch {
+      setError("Network error while cancelling signal. Check the current signal state before retrying.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function retryTelegram(event: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/admin/signals/${signalId}/retry-telegram`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event }),
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) {
+        setError(result.error ?? "Could not retry Telegram delivery.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError(`Network error while retrying Telegram ${event.toLowerCase()} delivery.`);
     } finally {
       setLoading(false);
     }
@@ -118,15 +172,16 @@ export function AdminSignalActions({
       {status === "APPROVED" && <GlassButton size="sm" variant="primary" onClick={handlePublish} loading={loading}>Publish approved</GlassButton>}
       {status === "ACTIVE" && (
         <>
-          {targetLevels.map((level) => <GlassButton key={level} size="sm" variant="secondary" onClick={() => handleComplete(`TP${level}`)} loading={loading}>Hit TP{level}</GlassButton>)}
+          {targetLevels.map((level) => <GlassButton key={level} size="sm" variant="secondary" onClick={() => closeAtOutcome(`TP${level}`)} loading={loading}>Hit TP{level}</GlassButton>)}
           <GlassButton
             size="sm"
             variant="secondary"
-            onClick={() => handleComplete("STOP_LOSS")}
+            onClick={() => closeAtOutcome("STOP_LOSS")}
             loading={loading}
           >
             Hit SL
           </GlassButton>
+          <GlassButton size="sm" variant="secondary" onClick={() => closeAtOutcome("BREAKEVEN")} loading={loading}>Breakeven</GlassButton>
           <GlassButton size="sm" variant="secondary" onClick={closeManually} loading={loading}>Close at price</GlassButton>
         </>
       )}
@@ -141,6 +196,11 @@ export function AdminSignalActions({
           Cancel
         </GlassButton>
       )}
+      {telegramRetryEvents.map((event) => (
+        <GlassButton key={event} size="sm" variant="secondary" onClick={() => retryTelegram(event)} loading={loading}>
+          Retry Telegram {event.toLowerCase()}
+        </GlassButton>
+      ))}
     </div>
   );
 }

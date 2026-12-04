@@ -1,7 +1,24 @@
 import { prisma } from "@/lib/db/client";
 import { formatSignalPrice } from "@/lib/signals/format-price";
+import type { Market } from "@/types";
 
-type PostEvent = "PUBLISHED" | "CLOSED";
+export type TelegramPostEvent = "PUBLISHED" | "CLOSED" | "CANCELLED";
+
+interface ChannelSignal {
+  accessTier: "FREE" | "PRO";
+  direction: "BUY" | "SELL";
+  outcome: string;
+  cancelReason?: string | null;
+  resultR: { toString(): string } | null;
+  reason: string | null;
+  timeframe: string;
+  entryPrice: { toString(): string };
+  entryPriceHigh: { toString(): string } | null;
+  stopLoss: { toString(): string };
+  market: { code: Market };
+  instrument: { symbol: string; pipDecimal: number };
+  targets: Array<{ level: number; price: { toString(): string } }>;
+}
 
 function formatResult(outcome: string, resultR: number | null) {
   if (outcome === "STOP_LOSS") return "SL hit -1R";
@@ -12,7 +29,67 @@ function formatResult(outcome: string, resultR: number | null) {
   return `Manually closed ${resultR === null ? "" : `${resultR >= 0 ? "+" : ""}${resultR.toFixed(1)}R`}`.trim();
 }
 
-async function buildMessage(signalId: string, event: PostEvent) {
+function marketEmoji(market: string) {
+  if (market === "FOREX") return "💱";
+  if (market === "CRYPTO") return "₿";
+  if (market === "STOCKS") return "📈";
+  return "📊";
+}
+
+/** Public channel formatting; Pro levels are never included in a channel post. */
+export function formatTelegramChannelSignalMessage(signal: ChannelSignal, event: TelegramPostEvent, signalUrl: string) {
+  const directionEmoji = signal.direction === "BUY" ? "🟢⬆️" : "🔴⬇️";
+  const headline = `${marketEmoji(signal.market.code)} ${signal.instrument.symbol} · ${signal.market.code} · ${directionEmoji} ${signal.direction}`;
+
+  if (event === "CANCELLED") {
+    return [
+      "🚫 TRADElyx · SIGNAL CANCELLED",
+      headline,
+      "This published setup was cancelled.",
+      ...(signal.cancelReason ? [`Reason: ${signal.cancelReason.replace(/[\r\n]+/g, " ").trim()}`] : []),
+      `🔗 ${signalUrl}`,
+      "⚠️ Educational analysis, not financial advice.",
+    ].join("\n");
+  }
+
+  if (event === "CLOSED") {
+    const resultEmoji = signal.outcome === "STOP_LOSS" ? "🛑" : signal.outcome === "BREAKEVEN" ? "⚖️" : "🏁";
+    return [
+      "🏁 TRADElyx · SIGNAL RESULT",
+      headline,
+      `${resultEmoji} ${formatResult(signal.outcome, signal.resultR === null ? null : Number(signal.resultR))}`,
+      `🔗 ${signalUrl}`,
+      "⚠️ Educational analysis, not financial advice.",
+    ].join("\n");
+  }
+
+  if (signal.accessTier === "PRO") {
+    return [
+      "📣 TRADElyx · NEW PRO SIGNAL",
+      headline,
+      "🔒 Full levels for Pro members",
+      `🔗 ${signalUrl}`,
+      "⚠️ Educational analysis, not financial advice.",
+    ].join("\n");
+  }
+
+  const price = (value: { toString(): string }) => formatSignalPrice(value.toString(), signal.market.code, signal.instrument.symbol, signal.instrument.pipDecimal);
+  const entry = `${price(signal.entryPrice)}${signal.entryPriceHigh ? ` – ${price(signal.entryPriceHigh)}` : ""}`;
+  const reason = signal.reason?.replace(/[\r\n]+/g, " ").trim();
+  return [
+    "📣 TRADElyx · NEW FREE SIGNAL",
+    headline,
+    `⏱️ Timeframe: ${signal.timeframe}`,
+    `📍 Entry: ${entry}`,
+    `🛑 SL: ${price(signal.stopLoss)}`,
+    ...signal.targets.map((target) => `🎯 TP${target.level}: ${price(target.price)}`),
+    ...(reason ? [`💡 Reason: ${reason}`] : []),
+    `🔗 ${signalUrl}`,
+    "⚠️ Educational analysis, not financial advice.",
+  ].join("\n");
+}
+
+async function buildMessage(signalId: string, event: TelegramPostEvent) {
   const signal = await prisma.signal.findUnique({
     where: { id: signalId },
     include: {
@@ -25,42 +102,33 @@ async function buildMessage(signalId: string, event: PostEvent) {
 
   const baseUrl = (process.env.APP_URL ?? "").replace(/\/$/, "");
   const signalUrl = `${baseUrl}/signals/${signal.id}`;
-  if (event === "CLOSED") {
-    return `${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}\n${formatResult(signal.outcome, signal.resultR === null ? null : Number(signal.resultR))}\n${signalUrl}\nEducational analysis, not financial advice.`;
-  }
-
-  if (signal.accessTier === "PRO") {
-    return `${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}\nFull levels for Pro members\n${signalUrl}`;
-  }
-
-  const price = (value: { toString(): string }) => formatSignalPrice(value.toString(), signal.market.code, signal.instrument.symbol, signal.instrument.pipDecimal);
-  const entry = `Entry: ${price(signal.entryPrice)}${signal.entryPriceHigh ? ` – ${price(signal.entryPriceHigh)}` : ""}`;
-  const targets = signal.targets.map((target) => `TP${target.level}: ${price(target.price)}`).join("\n");
-  const reason = signal.reason?.replace(/[\r\n]+/g, " ").trim();
-  return [
-    `${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}`,
-    entry,
-    `SL: ${price(signal.stopLoss)}`,
-    targets,
-    `Timeframe: ${signal.timeframe}`,
-    ...(reason ? [`Reason: ${reason}`] : []),
-    "Educational analysis, not financial advice.",
-  ].join("\n");
+  return formatTelegramChannelSignalMessage(signal as ChannelSignal, event, signalUrl);
 }
 
 /** Best-effort Telegram delivery. A unique database row prevents duplicate posts per event. */
-export async function postSignalToTelegram(signalId: string, event: PostEvent): Promise<void> {
+export async function postSignalToTelegram(signalId: string, event: TelegramPostEvent): Promise<void> {
   let claimed = false;
+  let token: string | undefined;
   try {
-    const token = process.env.TELEGRAM_BOT_TOKEN;
+    token = process.env.TELEGRAM_BOT_TOKEN;
     const chatId = process.env.TELEGRAM_CHANNEL_ID;
     if (!token || !chatId) {
       console.error(`Telegram ${event.toLowerCase()} post skipped: required bot configuration is missing.`);
       return;
     }
 
-    await prisma.signalTelegramPost.create({ data: { signalId, event, status: "PENDING" } });
-    claimed = true;
+    try {
+      await prisma.signalTelegramPost.create({ data: { signalId, event, status: "PENDING" } });
+      claimed = true;
+    } catch (error) {
+      if (!(error && typeof error === "object" && "code" in error && error.code === "P2002")) throw error;
+      const retry = await prisma.signalTelegramPost.updateMany({
+        where: { signalId, event, status: "FAILED" },
+        data: { status: "PENDING", error: null },
+      });
+      if (retry.count !== 1) return;
+      claimed = true;
+    }
     const text = await buildMessage(signalId, event);
     const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
@@ -80,8 +148,8 @@ export async function postSignalToTelegram(signalId: string, event: PostEvent): 
       data: { status: "SENT", telegramMessageId: result.result?.message_id?.toString(), sentAt: new Date(), error: null },
     });
   } catch (error) {
-    if (error && typeof error === "object" && "code" in error && error.code === "P2002") return;
-    const message = error instanceof Error ? error.message : "Unknown Telegram delivery failure";
+    const rawMessage = error instanceof Error ? error.message : "Unknown Telegram delivery failure";
+    const message = token ? rawMessage.replaceAll(token, "[redacted]") : rawMessage;
     try {
       if (claimed) await prisma.signalTelegramPost.updateMany({
         where: { signalId, event, status: "PENDING" },

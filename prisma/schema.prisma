@@ -91,6 +91,7 @@ enum PaymentStatus {
 enum TelegramPostEvent {
   PUBLISHED
   CLOSED
+  CANCELLED
 }
 
 enum TelegramPostStatus {
@@ -244,6 +245,7 @@ model Signal {
   entryType       EntryType
   entryPrice      Decimal      @db.Decimal(20, 8)
   entryPriceHigh  Decimal?     @db.Decimal(20, 8) // for LIMIT range
+  actualEntryPrice Decimal?    @db.Decimal(20, 8) // actual fill used for realized R when supplied
   stopLoss        Decimal      @db.Decimal(20, 8)
   timeframe       String       // e.g. "1H", "4H", "D1"
   analysis        String?      @db.Text

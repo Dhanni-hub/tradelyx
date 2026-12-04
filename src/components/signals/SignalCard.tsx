@@ -15,8 +15,8 @@ export interface SignalCardItem {
   accessTier: AccessTier;
   entryType: EntryType;
   timeframe: string;
-  status: SignalStatus;
-  outcome: SignalOutcome;
+  status?: SignalStatus;
+  outcome?: SignalOutcome;
   resultR?: string | null;
   riskRewardRatio?: number | null;
   publishedAt: Date | null;
@@ -30,16 +30,18 @@ export interface SignalCardItem {
 }
 
 function completedResult(signal: SignalCardItem, entry: number, stop: number) {
+  const outcome = signal.outcome;
+  if (signal.isLocked || !signal.status || !outcome) return null;
   const closed = ["TP1_HIT", "TP2_HIT", "TP3_HIT", "SL_HIT", "CLOSED_MANUAL", "COMPLETED"].includes(signal.status);
   if (!closed) return null;
-  if (signal.status === "SL_HIT" || signal.outcome === "STOP_LOSS") return { label: "SL hit · -1R", positive: false };
-  if (signal.outcome === "BREAKEVEN") return { label: "Breakeven · 0R", positive: null };
-  if (["TP1", "TP2", "TP3"].includes(signal.outcome)) {
-    if (signal.resultR !== null && signal.resultR !== undefined) return { label: `${signal.outcome} hit · ${Number(signal.resultR) >= 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R`, positive: true };
-    const target = signal.targets?.find((item) => item.level === Number(signal.outcome.slice(2)));
+  if (signal.status === "SL_HIT" || outcome === "STOP_LOSS") return { label: "SL hit · -1R", positive: false };
+  if (outcome === "BREAKEVEN") return { label: "Breakeven · 0R", positive: null };
+  if (outcome === "TP1" || outcome === "TP2" || outcome === "TP3") {
+    if (signal.resultR !== null && signal.resultR !== undefined) return { label: `${outcome} hit · ${Number(signal.resultR) >= 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R`, positive: true };
+    const target = signal.targets?.find((item) => item.level === Number(outcome.slice(2)));
     const risk = Math.abs(entry - stop);
-    if (target && risk > 0) return { label: `${signal.outcome} hit · +${(Math.abs(Number(target.price) - entry) / risk).toFixed(1)}R`, positive: true };
-    return { label: `${signal.outcome} hit`, positive: true };
+    if (target && risk > 0) return { label: `${outcome} hit · +${(Math.abs(Number(target.price) - entry) / risk).toFixed(1)}R`, positive: true };
+    return { label: `${outcome} hit`, positive: true };
   }
   if (signal.status === "CLOSED_MANUAL" && signal.resultR != null) {
     return { label: `Manually closed · ${Number(signal.resultR) >= 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R`, positive: Number(signal.resultR) > 0 ? true : Number(signal.resultR) < 0 ? false : null };
@@ -172,7 +174,9 @@ export function SignalCard({ signal }: { signal: SignalCardItem }) {
 
         <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <SignalStatusBadge status={signal.status} />
+            {signal.isLocked ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D6B46A]"><NavIcon name="lock" className="size-3.5" />Pro details locked</span>
+            ) : signal.status ? <SignalStatusBadge status={signal.status} /> : null}
             <span className="truncate text-xs text-[#929BA7]">{relativeUpdate}</span>
           </div>
           <div className="flex min-w-0 items-center gap-2 text-xs text-[#AAB6C7]">

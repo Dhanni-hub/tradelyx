@@ -27,6 +27,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const signal = await getSignalDetail(id, null);
   if (!signal) return { title: "Signal not found", robots: { index: false, follow: false } };
+  if (signal.isLocked) {
+    return createSeoMetadata(
+      `${signal.instrument} Pro Signal`,
+      `A ${signal.market} ${signal.instrument} setup is available to Pro members. Sign in to view the protected setup details.`,
+      `/signals/${signal.id}`,
+      { noIndex: true },
+    );
+  }
   const closed = signal.status !== "ACTIVE";
   const result = signal.resultR === null ? "" : ` Result: ${Number(signal.resultR) > 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R.`;
   const title = `${signal.instrument} ${signal.direction} ${closed ? "Closed Signal" : "Signal Setup"}`;
@@ -144,7 +152,7 @@ export default async function SignalDetailPage({
         </Link>
         <div className="flex items-center gap-2">
           {isClosed && <ShareSignalButton title={`${signal.instrument} ${signal.direction} closed result`} />}
-          <CopySignalButton text={`TRADElyx signal: ${signal.instrument} (${signal.market})\nDirection: ${signal.direction}\nEntry: ${price(signal.entryPrice)}${signal.entryPriceHigh ? ` - ${price(signal.entryPriceHigh)}` : ""}\nStop Loss: ${price(signal.stopLoss)}\n${signal.targets.map((target) => `TP${target.level}: ${price(target.price)}`).join("\n")}\nTimeframe: ${signal.timeframe}`} />
+      <CopySignalButton text={`TRADElyx signal: ${signal.instrument} (${signal.market})\nDirection: ${signal.direction}\nEntry: ${price(signal.entryPrice)}${signal.entryPriceHigh ? ` - ${price(signal.entryPriceHigh)}` : ""}${signal.actualEntryPrice ? `\nActual fill: ${price(signal.actualEntryPrice)}` : ""}\nStop Loss: ${price(signal.stopLoss)}\n${signal.targets.map((target) => `TP${target.level}: ${price(target.price)}`).join("\n")}\nTimeframe: ${signal.timeframe}`} />
           <ExportChartButton svgData={svgForExport} filename={`tradelyx-${signal.instrument}-${signal.timeframe}`} />
         </div>
       </div>
@@ -200,6 +208,10 @@ export default async function SignalDetailPage({
               {signal.entryPriceHigh ? ` – ${price(signal.entryPriceHigh)}` : ""}
             </span>
           </div>
+          {signal.actualEntryPrice && <div className="glass-l1 rounded-xl p-3.5 flex justify-between text-sm">
+            <span className="text-[#AAB6C7]">Actual fill</span>
+            <span className="font-mono tabular-nums font-semibold text-[#F4F6FA]">{price(signal.actualEntryPrice)}</span>
+          </div>}
           <div className="glass-l1 rounded-xl p-3.5 flex justify-between text-sm">
             <span className="text-[#AAB6C7]">Stop Loss</span>
             <span className="font-mono tabular-nums font-semibold text-[#DC6868]">

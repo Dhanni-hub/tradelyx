@@ -1,0 +1,5 @@
+ALTER TABLE "Signal"
+ADD COLUMN "actualEntryPrice" DECIMAL(20, 8);
+
+ALTER TYPE "TelegramPostEvent"
+ADD VALUE IF NOT EXISTS 'CANCELLED';

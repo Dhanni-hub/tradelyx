@@ -43,7 +43,7 @@ export type AuditAction =
   | "SETTING_CHANGED"
   | "NOTIFICATION_SENT";
 
-interface AuditParams {
+export interface AuditParams {
   actorId?: string;
   action: AuditAction;
   entityType?: string;
@@ -52,20 +52,30 @@ interface AuditParams {
   ipAddress?: string;
 }
 
+function auditData(params: AuditParams): Prisma.AuditLogCreateInput {
+  return {
+    actor: params.actorId ? { connect: { id: params.actorId } } : undefined,
+    action: params.action,
+    entityType: params.entityType ?? null,
+    entityId: params.entityId ?? null,
+    metadata: params.metadata
+      ? (params.metadata as Prisma.InputJsonValue)
+      : undefined,
+    ipAddress: params.ipAddress ?? null,
+  };
+}
+
+/** Write a signal audit event inside its state-change transaction. Failures roll back both. */
+export async function writeAuditInTransaction(
+  tx: Prisma.TransactionClient,
+  params: AuditParams,
+): Promise<void> {
+  await tx.auditLog.create({ data: auditData(params) });
+}
+
 export async function audit(params: AuditParams): Promise<void> {
   try {
-    await prisma.auditLog.create({
-      data: {
-        actorId: params.actorId ?? null,
-        action: params.action,
-        entityType: params.entityType ?? null,
-        entityId: params.entityId ?? null,
-        metadata: params.metadata
-          ? (params.metadata as Prisma.InputJsonValue)
-          : undefined,
-        ipAddress: params.ipAddress ?? null,
-      },
-    });
+    await prisma.auditLog.create({ data: auditData(params) });
   } catch (err) {
     // Audit failures must not break the main flow — but log to stderr
     console.error("[audit] Failed to write audit log:", err);

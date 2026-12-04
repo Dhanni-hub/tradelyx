@@ -20,10 +20,12 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const existing = await prisma.signal.findUnique({ where: { id }, select: { authorId: true } });
+  const existing = await prisma.signal.findUnique({ where: { id }, select: { authorId: true, status: true } });
   const canEditAny = await hasPermission(user.id, "signals.edit_any");
   const canEditOwn = existing?.authorId === user.id && await hasPermission(user.id, "signals.edit_own");
-  if (!existing || (!canEditAny && !canEditOwn)) {
+  const canReview = await hasPermission(user.id, "signals.review");
+  const canEditActive = canEditAny && canReview;
+  if (!existing || (existing.status === "ACTIVE" ? !canEditActive : !canEditAny && !canEditOwn)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -40,6 +42,9 @@ export async function PATCH(
       { error: parsed.error.issues[0]?.message ?? "Validation failed" },
       { status: 400 }
     );
+  }
+  if (parsed.data.overrideReason && !(await hasPermission(user.id, "signals.edit_any"))) {
+    return NextResponse.json({ error: "Only a reviewer or Super Admin can override signal price rules" }, { status: 403 });
   }
 
   try {

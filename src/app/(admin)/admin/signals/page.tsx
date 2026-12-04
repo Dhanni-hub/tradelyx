@@ -20,6 +20,7 @@ export default async function AdminSignalsPage() {
       market: { select: { code: true } },
       instrument: { select: { symbol: true, pipDecimal: true } },
       targets: { select: { level: true }, orderBy: { level: "asc" } },
+      telegramPosts: { select: { event: true, status: true } },
     },
     orderBy: { createdAt: "desc" },
     take: 50,
@@ -80,7 +81,13 @@ export default async function AdminSignalsPage() {
                 >
                   Edit
                 </Link>
-                <AdminSignalActions signalId={sig.id} status={sig.status} targetLevels={sig.targets.map((target) => target.level)} />
+                <AdminSignalActions
+                  signalId={sig.id}
+                  status={sig.status}
+                  targetLevels={sig.targets.map((target) => target.level)}
+                  requiresActualEntryPrice={sig.entryType === "LIMIT"}
+                  telegramRetryEvents={sig.telegramPosts.filter((post) => post.status === "FAILED").map((post) => post.event)}
+                />
               </div>
             </GlassCard>
           ))

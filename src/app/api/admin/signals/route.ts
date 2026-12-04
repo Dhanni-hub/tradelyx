@@ -28,6 +28,9 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  if (parsed.data.overrideReason && !(await hasPermission(user.id, "signals.edit_any"))) {
+    return NextResponse.json({ error: "Only a reviewer or Super Admin can override signal price rules" }, { status: 403 });
+  }
 
   try {
     const signal = await createSignal(

@@ -3,7 +3,7 @@
 
 import { prisma } from "@/lib/db/client";
 import { generateSignalChartSvg } from "@/lib/charts/engine";
-import { audit } from "@/lib/audit/log";
+import { writeAuditInTransaction } from "@/lib/audit/log";
 import type { SignalFormData } from "@/lib/signals/validation";
 import type { AccessTier, Market, SignalOutcome } from "@/types";
 import { postSignalToTelegram } from "@/lib/telegram/signal-posts";
@@ -110,6 +110,37 @@ async function createReviewNotification(
   return team.map((user) => user.id);
 }
 
+async function createSignalAudienceNotification(
+  tx: Prisma.TransactionClient,
+  signal: { id: string; accessTier: AccessTier },
+  actorId: string,
+  title: string,
+  body: string,
+) {
+  const now = new Date();
+  const recipients = signal.accessTier === "FREE"
+    ? await tx.user.findMany({ where: { isActive: true }, select: { id: true } })
+    : await tx.user.findMany({
+        where: {
+          isActive: true,
+          OR: [
+            { role: { in: ["ADMIN", "SUPER_ADMIN"] } },
+            { subscriptions: { some: { plan: { code: "PRO" }, status: { in: ["ACTIVE", "COMPLIMENTARY"] }, expiresAt: { gt: now } } } },
+          ],
+        },
+        select: { id: true },
+      });
+  if (!recipients.length) return;
+
+  const notification = await tx.notification.create({
+    data: { title, body, targetTier: signal.accessTier, signalId: signal.id, createdBy: actorId },
+  });
+  await tx.notificationDelivery.createMany({
+    data: recipients.map(({ id }) => ({ notificationId: notification.id, userId: id })),
+    skipDuplicates: true,
+  });
+}
+
 async function buildChartSvgForSignal(params: {
   marketCode: "FOREX" | "CRYPTO" | "STOCKS";
   instrumentSymbol: string;
@@ -148,6 +179,9 @@ export async function createSignal(
 
   if (!market || !instrument) {
     throw new Error("Invalid market or instrument");
+  }
+  if (instrument.marketId !== market.id) {
+    throw new Error("The selected instrument does not belong to the selected market");
   }
 
   const svgData = await buildChartSvgForSignal({
@@ -213,20 +247,16 @@ export async function createSignal(
       },
     });
 
-    return created;
-  });
+    await writeAuditInTransaction(tx, {
+      actorId,
+      action: "SIGNAL_CREATED",
+      entityType: "Signal",
+      entityId: created.id,
+      metadata: { instrument: instrument.symbol, direction: data.direction, accessTier: data.accessTier },
+      ipAddress,
+    });
 
-  await audit({
-    actorId,
-    action: "SIGNAL_CREATED",
-    entityType: "Signal",
-    entityId: signal.id,
-    metadata: {
-      instrument: instrument.symbol,
-      direction: data.direction,
-      accessTier: data.accessTier,
-    },
-    ipAddress,
+    return created;
   });
 
   return signal;
@@ -252,6 +282,9 @@ export async function updateSignal(
   if (!["DRAFT", "RETURNED_FOR_CORRECTION", "ACTIVE"].includes(existing.status)) {
     throw new Error("This signal cannot be edited in its current workflow state");
   }
+  if (existing.status === "ACTIVE" && (!(await hasPermission(actorId, "signals.edit_any")) || !(await hasPermission(actorId, "signals.review")))) {
+    throw new Error("Published signals can only be changed by an authorized reviewer or Super Admin");
+  }
   if (existing.status === "ACTIVE" && (changeNote?.trim().length ?? 0) < 3) {
     throw new Error("A reason of at least 3 characters is required for a published signal change");
   }
@@ -263,6 +296,9 @@ export async function updateSignal(
 
   if (!market || !instrument) {
     throw new Error("Invalid market or instrument");
+  }
+  if (instrument.marketId !== market.id) {
+    throw new Error("The selected instrument does not belong to the selected market");
   }
 
   const svgData = await buildChartSvgForSignal({
@@ -340,7 +376,7 @@ export async function updateSignal(
               isActive: true,
               OR: [
                 { role: { in: ["ADMIN", "SUPER_ADMIN"] } },
-                { subscriptions: { some: { status: { in: ["ACTIVE", "COMPLIMENTARY"] }, expiresAt: { gt: now } } } },
+                { subscriptions: { some: { plan: { code: "PRO" }, status: { in: ["ACTIVE", "COMPLIMENTARY"] }, expiresAt: { gt: now } } } },
               ],
             },
             select: { id: true },
@@ -362,21 +398,21 @@ export async function updateSignal(
       }
     }
 
-    return sig;
-  });
+    await writeAuditInTransaction(tx, {
+      actorId,
+      action: "SIGNAL_UPDATED",
+      entityType: "Signal",
+      entityId: signalId,
+      metadata: {
+        revisionNum: nextRevNum,
+        changeNote: changeNote?.trim() || null,
+        previous: { entryPrice: existing.entryPrice.toString(), stopLoss: existing.stopLoss.toString(), direction: existing.direction, instrumentId: existing.instrumentId },
+        current: { entryPrice: sig.entryPrice.toString(), stopLoss: sig.stopLoss.toString(), direction: sig.direction, instrumentId: sig.instrumentId },
+      },
+      ipAddress,
+    });
 
-  await audit({
-    actorId,
-    action: "SIGNAL_UPDATED",
-    entityType: "Signal",
-    entityId: signalId,
-    metadata: {
-      revisionNum: nextRevNum,
-      changeNote: changeNote?.trim() || null,
-      previous: { entryPrice: existing.entryPrice.toString(), stopLoss: existing.stopLoss.toString(), direction: existing.direction, instrumentId: existing.instrumentId },
-      current: { entryPrice: updated.entryPrice.toString(), stopLoss: updated.stopLoss.toString(), direction: updated.direction, instrumentId: updated.instrumentId },
-    },
-    ipAddress,
+    return sig;
   });
 
   if (existing.status === "ACTIVE") {
@@ -400,8 +436,8 @@ export async function submitSignalForReview(signalId: string, actorId: string, i
     const current = await tx.signal.findUniqueOrThrow({ where: { id: signalId }, include: { targets: true } });
     await tx.signalRevision.create({ data: { signalId, revisionNum: nextRevNum, snapshot: createSignalRevisionSnapshot(current) as Prisma.InputJsonValue, changeNote: "Submitted for review", authorId: actorId } });
     await createReviewNotification(tx, signal, actorId, `Signal needs review: ${signal.instrument.symbol}`, "A signal was submitted for review.");
+    await writeAuditInTransaction(tx, { actorId, action: "SIGNAL_SUBMITTED_FOR_REVIEW", entityType: "Signal", entityId: signalId, metadata: { from: signal.status, to: "SUBMITTED_FOR_REVIEW" }, ipAddress });
   });
-  await audit({ actorId, action: "SIGNAL_SUBMITTED_FOR_REVIEW", entityType: "Signal", entityId: signalId, metadata: { from: signal.status, to: "SUBMITTED_FOR_REVIEW" }, ipAddress });
 }
 
 export async function reviewSignal(signalId: string, action: ReviewAction, actorId: string, reason = "", ipAddress?: string) {
@@ -421,8 +457,8 @@ export async function reviewSignal(signalId: string, action: ReviewAction, actor
     const current = await tx.signal.findUniqueOrThrow({ where: { id: signalId }, include: { targets: true } });
     await tx.signalRevision.create({ data: { signalId, revisionNum: nextRevNum, snapshot: createSignalRevisionSnapshot(current) as Prisma.InputJsonValue, changeNote: action === "APPROVE" ? "Approved for publication" : `${action === "REJECT" ? "Rejected" : "Returned for correction"}: ${reason.trim()}`, authorId: actorId } });
     await createReviewNotification(tx, signal, actorId, `Signal ${action.toLowerCase()}: ${signal.instrument.symbol}`, reason.trim() || "Signal approved and ready for publication.");
+    await writeAuditInTransaction(tx, { actorId, action: `SIGNAL_${action === "RETURN" ? "RETURNED" : action === "REJECT" ? "REJECTED" : "APPROVED"}`, entityType: "Signal", entityId: signalId, metadata: { from: signal.status, to: nextStatus, reason: reason.trim() || null }, ipAddress });
   });
-  await audit({ actorId, action: `SIGNAL_${action === "RETURN" ? "RETURNED" : action === "REJECT" ? "REJECTED" : "APPROVED"}`, entityType: "Signal", entityId: signalId, metadata: { from: signal.status, to: nextStatus, reason: reason.trim() || null }, ipAddress });
 }
 
 export async function publishSignal(
@@ -480,6 +516,7 @@ export async function publishSignal(
                 {
                   subscriptions: {
                     some: {
+                      plan: { code: "PRO" },
                       status: { in: ["ACTIVE", "COMPLIMENTARY"] },
                       expiresAt: { gt: now },
                     },
@@ -509,19 +546,16 @@ export async function publishSignal(
       });
     }
 
-    return sig;
-  });
+    await writeAuditInTransaction(tx, {
+      actorId,
+      action: "SIGNAL_PUBLISHED",
+      entityType: "Signal",
+      entityId: signalId,
+      metadata: { instrument: signal.instrument.symbol, accessTier: signal.accessTier },
+      ipAddress,
+    });
 
-  await audit({
-    actorId,
-    action: "SIGNAL_PUBLISHED",
-    entityType: "Signal",
-    entityId: signalId,
-    metadata: {
-      instrument: signal.instrument.symbol,
-      accessTier: signal.accessTier,
-    },
-    ipAddress,
+    return sig;
   });
 
   await postSignalToTelegram(signal.id, "PUBLISHED");
@@ -539,7 +573,8 @@ export async function completeSignal(
   outcome: SignalOutcome,
   requestedExitPrice: number | null,
   actorId: string,
-  ipAddress?: string
+  ipAddress?: string,
+  requestedActualEntryPrice: number | null = null
 ) {
   const signal = await prisma.signal.findUnique({
     where: { id: signalId },
@@ -562,11 +597,25 @@ export async function completeSignal(
   if (outcome === "MANUALLY_CLOSED" && (requestedExitPrice === null || !Number.isFinite(requestedExitPrice) || requestedExitPrice <= 0)) {
     throw new Error("Enter a valid exit price to close manually");
   }
+  if (signal.entryType === "LIMIT" && requestedActualEntryPrice === null) {
+    throw new Error("Record the actual fill price before closing a LIMIT signal");
+  }
 
-  const exitPrice = target ? Number(target.price) : outcome === "STOP_LOSS" ? Number(signal.stopLoss) : outcome === "BREAKEVEN" ? Number(signal.entryPrice) : requestedExitPrice;
-  const risk = Math.abs(Number(signal.entryPrice) - Number(signal.stopLoss));
+  const actualEntryPrice = requestedActualEntryPrice ?? Number(signal.entryPrice);
+  if (!Number.isFinite(actualEntryPrice) || actualEntryPrice <= 0) {
+    throw new Error("Enter a valid positive actual fill price");
+  }
+  if (
+    signal.entryPriceHigh &&
+    (actualEntryPrice < Number(signal.entryPrice) || actualEntryPrice > Number(signal.entryPriceHigh))
+  ) {
+    throw new Error("The actual fill price must be within the signal entry zone");
+  }
+
+  const exitPrice = target ? Number(target.price) : outcome === "STOP_LOSS" ? Number(signal.stopLoss) : outcome === "BREAKEVEN" ? actualEntryPrice : requestedExitPrice;
+  const risk = Math.abs(actualEntryPrice - Number(signal.stopLoss));
   if (!exitPrice || risk <= 0) throw new Error("Signal entry and stop loss must define a non-zero risk");
-  const signedMove = (exitPrice - Number(signal.entryPrice)) * (signal.direction === "BUY" ? 1 : -1);
+  const signedMove = (exitPrice - actualEntryPrice) * (signal.direction === "BUY" ? 1 : -1);
   const resultR = Number((signedMove / risk).toFixed(4));
   const nextStatus = outcome === "TP1" ? "TP1_HIT"
     : outcome === "TP2" ? "TP2_HIT"
@@ -582,6 +631,7 @@ export async function completeSignal(
       data: {
         status: nextStatus,
         outcome,
+        actualEntryPrice: requestedActualEntryPrice?.toFixed(8) ?? null,
         completedAt: now,
         closedAt: now,
         resultR: resultR.toFixed(4),
@@ -602,21 +652,28 @@ export async function completeSignal(
         signalId: sig.id,
         revisionNum: nextRevNum,
         snapshot: createSignalRevisionSnapshot(sig) as Prisma.InputJsonValue,
-        changeNote: `Signal closed (${outcome}) at ${exitPrice}; result ${resultR.toFixed(2)}R`,
+        changeNote: `Signal closed (${outcome}) with fill ${actualEntryPrice}; exit ${exitPrice}; result ${resultR.toFixed(2)}R`,
         authorId: actorId,
       },
     });
 
-    return sig;
-  });
+    await createSignalAudienceNotification(
+      tx,
+      sig,
+      actorId,
+      `Signal result: ${signal.instrument.symbol}`,
+      `${outcome} · ${resultR >= 0 ? "+" : ""}${resultR.toFixed(2)}R`,
+    );
+    await writeAuditInTransaction(tx, {
+      actorId,
+      action: "SIGNAL_COMPLETED",
+      entityType: "Signal",
+      entityId: signalId,
+      metadata: { outcome, exitPrice, actualEntryPrice: requestedActualEntryPrice, resultR },
+      ipAddress,
+    });
 
-  await audit({
-    actorId,
-    action: "SIGNAL_COMPLETED",
-    entityType: "Signal",
-    entityId: signalId,
-    metadata: { outcome, exitPrice, resultR },
-    ipAddress,
+    return sig;
   });
 
   await postSignalToTelegram(signalId, "CLOSED");
@@ -678,20 +735,30 @@ export async function cancelSignal(
       },
     });
 
-    return sig;
-  });
+    if (signal.status === "ACTIVE" && signal.publishedAt) {
+      await createSignalAudienceNotification(
+        tx,
+        sig,
+        actorId,
+        `Signal cancelled: ${signal.instrument.symbol}`,
+        cancelReason.trim(),
+      );
+    }
+    await writeAuditInTransaction(tx, {
+      actorId,
+      action: "SIGNAL_CANCELLED",
+      entityType: "Signal",
+      entityId: signalId,
+      metadata: { cancelReason: cancelReason.trim() },
+      ipAddress,
+    });
 
-  await audit({
-    actorId,
-    action: "SIGNAL_CANCELLED",
-    entityType: "Signal",
-    entityId: signalId,
-    metadata: { cancelReason: cancelReason.trim() },
-    ipAddress,
+    return sig;
   });
 
   await sendAdminTelegramAlert(`TRADElyx · Signal cancelled\n${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}`);
   if (signal.status === "ACTIVE" && signal.publishedAt) {
+    await postSignalToTelegram(signalId, "CANCELLED");
     await sendTieredSignalMessage(
       { ...cancelled, market: signal.market, instrument: signal.instrument },
       { title: "signal update", statusLine: "This setup was cancelled.", updateNote: cancelReason.trim() },

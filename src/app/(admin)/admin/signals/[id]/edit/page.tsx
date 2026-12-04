@@ -13,7 +13,11 @@ export default async function EditSignalPage({
   const { id } = await params;
   const existing = await prisma.signal.findUnique({ where: { id }, select: { authorId: true, status: true } });
   if (!existing || !["DRAFT", "RETURNED_FOR_CORRECTION", "ACTIVE"].includes(existing.status)) notFound();
-  const canEdit = await hasPermission(user.id, "signals.edit_any") || (existing.authorId === user.id && await hasPermission(user.id, "signals.edit_own"));
+  const canEditAny = await hasPermission(user.id, "signals.edit_any");
+  const canReview = await hasPermission(user.id, "signals.review");
+  const canEdit = existing.status === "ACTIVE"
+    ? canEditAny && canReview
+    : canEditAny || (existing.authorId === user.id && await hasPermission(user.id, "signals.edit_own"));
   if (!canEdit) notFound();
 
   const [signal, markets, instruments] = await Promise.all([
@@ -46,7 +50,7 @@ export default async function EditSignalPage({
           Edit Signal
         </h1>
         <p className="text-sm text-[#AAB6C7] mt-1">
-          Saving creates an immutable revision snapshot and updates the setup chart.
+          Saving creates an immutable revision snapshot and updates the setup chart. Published setups can only be changed by a reviewer or Super Admin, with a recorded reason.
         </p>
       </div>
 

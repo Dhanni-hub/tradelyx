@@ -26,19 +26,46 @@ export const signalSchema = z
     targets: z
       .array(
         z.object({
-          level: z.number().int().min(1).max(5),
+          level: z.number().int().min(1).max(3),
           price: priceSchema,
         })
       )
       .min(1, "At least one take-profit target is required")
-      .max(5, "Maximum 5 targets allowed"),
-    overrideReason: z.string().max(500).optional().nullable(),
+      .max(3, "Maximum 3 targets allowed"),
+    overrideReason: z.string().trim().min(3).max(500).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     const entry = parseFloat(data.entryPrice);
     const sl = parseFloat(data.stopLoss);
     const isBuy = data.direction === "BUY";
-    const hasOverride = !!data.overrideReason;
+    const hasOverride = !!data.overrideReason?.trim();
+    const entryHigh = data.entryPriceHigh ? parseFloat(data.entryPriceHigh) : entry;
+
+    if (data.entryPriceHigh && data.entryType !== "LIMIT") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "An entry range is only valid for a LIMIT setup",
+        path: ["entryPriceHigh"],
+      });
+    }
+
+    const levels = data.targets.map((target) => target.level).sort((a, b) => a - b);
+    if (new Set(levels).size !== levels.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Take-profit levels must be unique",
+        path: ["targets"],
+      });
+    }
+    levels.forEach((level, index) => {
+      if (level !== index + 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Take-profit levels must start at TP1 and be sequential",
+          path: ["targets"],
+        });
+      }
+    });
 
     // Entry range validation for LIMIT
     if (data.entryType === "LIMIT" && data.entryPriceHigh) {
@@ -61,10 +88,10 @@ export const signalSchema = z
           path: ["stopLoss"],
         });
       }
-      if (!isBuy && sl <= entry) {
+      if (!isBuy && sl <= entryHigh) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "For SELL signals, stop loss must be above entry price",
+          message: "For SELL signals, stop loss must be above the full entry zone",
           path: ["stopLoss"],
         });
       }
@@ -72,10 +99,10 @@ export const signalSchema = z
       // Direction-aware take-profit validation
       data.targets.forEach((target, i) => {
         const tp = parseFloat(target.price);
-        if (isBuy && tp <= entry) {
+        if (isBuy && tp <= entryHigh) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `TP${target.level}: For BUY signals, take-profit must be above entry price`,
+            message: `TP${target.level}: For BUY signals, take-profit must be above the full entry zone`,
             path: ["targets", i, "price"],
           });
         }

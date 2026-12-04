@@ -12,6 +12,7 @@ export function getSignalTelegramAudienceWhere(
   if (signalTier === "PRO" && audience === "FREE") return null;
 
   const activePro: Prisma.SubscriptionWhereInput = {
+    plan: { code: "PRO" },
     status: { in: ["ACTIVE", "COMPLIMENTARY"] },
     expiresAt: { gt: now },
   };

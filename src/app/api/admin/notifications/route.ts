@@ -39,6 +39,7 @@ export async function POST(request: Request) {
   const activePro: Prisma.UserWhereInput = {
     subscriptions: {
       some: {
+        plan: { code: "PRO" },
         status: { in: ["ACTIVE", "COMPLIMENTARY"] },
         expiresAt: { gt: now },
       },
