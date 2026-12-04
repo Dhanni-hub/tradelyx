@@ -103,11 +103,10 @@ export default async function MarketLandingPage({ params }: { params: Promise<{ 
       <GlassCard level={2} className="flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
         <div>
           <h2 className="text-lg font-semibold text-[#F4F6FA]">Explore the TRADElyx process</h2>
-          <p className="mt-1 text-sm text-[#AAB6C7]">Review how signals are published and how recorded outcomes are calculated.</p>
+          <p className="mt-1 text-sm text-[#AAB6C7]">Review how signal setups are prepared and presented.</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Link href="/how-it-works" className="glass-btn glass-btn-secondary rounded-xl px-4 py-2.5 text-sm">How it works</Link>
-          <Link href="/performance" className="glass-btn glass-btn-primary rounded-xl px-4 py-2.5 text-sm">View performance</Link>
         </div>
       </GlassCard>
 

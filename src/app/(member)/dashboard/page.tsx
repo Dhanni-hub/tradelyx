@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { requireAuth } from "@/lib/auth/session";
 import { hasProAccess } from "@/lib/auth/entitlement";
-import { prisma } from "@/lib/db/client";
 import { getSignalsForUser } from "@/lib/signals/queries";
 import { EmptyState } from "@/components/ui/States";
 import { SignalCard } from "@/components/signals/SignalCard";
@@ -17,10 +16,8 @@ const marketLinks = [
 
 export default async function DashboardPage() {
   const user = await requireAuth();
-  const [isPro, activeCount, completedCount, recentSignals] = await Promise.all([
+  const [isPro, recentSignals] = await Promise.all([
     hasProAccess(user.id),
-    prisma.signal.count({ where: { status: "ACTIVE" } }),
-    prisma.signal.count({ where: { status: { in: ["TP1_HIT", "TP2_HIT", "TP3_HIT", "SL_HIT", "CLOSED_MANUAL", "COMPLETED"] } } }),
     getSignalsForUser({ userId: user.id, status: "ACTIVE", limit: 3 }),
   ]);
   const firstName = user.name?.trim().split(/\s+/)[0] || "Trader";
@@ -50,27 +47,11 @@ export default async function DashboardPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-3 border-t border-white/10 bg-black/20">
-          <div className="min-w-0 px-3 py-3.5 sm:px-6 sm:py-4">
-            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#AAB6C7]">
-              <NavIcon name="trend-up" className="size-4 shrink-0 text-[#57C889]" /> Active
-            </p>
-            <p className="mt-1.5 text-2xl font-bold tabular-nums text-[#F4F6FA] sm:text-3xl">{activeCount}</p>
-            <p className="mt-0.5 text-xs text-[#858E9A]">setups live</p>
-          </div>
-          <div className="min-w-0 border-x border-white/10 px-3 py-3.5 sm:px-6 sm:py-4">
-            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#AAB6C7]">
-              <NavIcon name="check-circle" className="size-4 shrink-0 text-[#AAB6C7]" /> Closed
-            </p>
-            <p className="mt-1.5 text-2xl font-bold tabular-nums text-[#F4F6FA] sm:text-3xl">{completedCount}</p>
-            <p className="mt-0.5 text-xs text-[#858E9A]">results tracked</p>
-          </div>
-          <div className="min-w-0 px-3 py-3.5 sm:px-6 sm:py-4">
-            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#AAB6C7]">
-              <NavIcon name={isPro ? "crown" : "shield"} className={`size-4 shrink-0 ${isPro ? "text-[#D4A853]" : "text-[#AAB6C7]"}`} /> Access
-            </p>
-            <p className={`mt-1.5 text-2xl font-bold sm:text-3xl ${isPro ? "text-[#D4A853]" : "text-[#F4F6FA]"}`}>{isPro ? "Pro" : "Free"}</p>
-            <p className="mt-0.5 text-xs text-[#858E9A]">your membership</p>
+        <div className="border-t border-white/10 bg-black/20 px-5 py-3.5 sm:px-7">
+          <div className="flex items-center gap-2 text-sm">
+            <NavIcon name={isPro ? "crown" : "shield"} className={`size-4 ${isPro ? "text-[#D4A853]" : "text-[#AAB6C7]"}`} />
+            <span className="text-[#AAB6C7]">Your access</span>
+            <span className={`font-semibold ${isPro ? "text-[#D4A853]" : "text-[#F4F6FA]"}`}>{isPro ? "Pro membership" : "Free membership"}</span>
           </div>
         </div>
       </section>

@@ -32,11 +32,6 @@ export function PublicFooter({ isAuthenticated = false }: { isAuthenticated?: bo
                 </Link>
               </li>
               <li>
-                <Link href="/performance" className="hover:text-[#F4F6FA] transition-colors">
-                  Signal Performance
-                </Link>
-              </li>
-              <li>
                 <Link href="/how-it-works" className="hover:text-[#F4F6FA] transition-colors">
                   How It Works
                 </Link>

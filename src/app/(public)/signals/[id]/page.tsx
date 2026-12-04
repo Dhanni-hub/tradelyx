@@ -71,7 +71,7 @@ export default async function SignalDetailPage({
     return (
       <div className="space-y-6">
         <Link
-          href={user ? "/signals" : "/performance"}
+          href={user ? "/signals" : "/"}
           className="inline-flex items-center gap-1.5 text-xs text-[#AAB6C7] hover:text-[#F4F6FA]"
         >
           ← Back to Signals
@@ -142,10 +142,10 @@ export default async function SignalDetailPage({
 
   return (
     <div className="space-y-6">
-      <BreadcrumbStructuredData items={[{ name: "Home", path: "/" }, { name: "Performance", path: "/performance" }, { name: `${signal.instrument} ${signal.direction}`, path: `/signals/${signal.id}` }]} />
+      <BreadcrumbStructuredData items={[{ name: "Home", path: "/" }, { name: "Signals", path: "/signals" }, { name: `${signal.instrument} ${signal.direction}`, path: `/signals/${signal.id}` }]} />
       <div className="flex items-center justify-between gap-4">
         <Link
-          href={user ? "/signals" : "/performance"}
+          href={user ? "/signals" : "/"}
           className="inline-flex items-center gap-1.5 text-xs text-[#AAB6C7] hover:text-[#F4F6FA]"
         >
           ← Back to Signals

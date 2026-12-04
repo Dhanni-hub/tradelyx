@@ -2,7 +2,6 @@ import React from "react";
 import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { MarketBadge } from "@/components/ui/Badges";
-import { SignalSetupChart } from "@/components/signals/SignalSetupChart";
 import { createSeoMetadata } from "@/lib/seo/site";
 
 export const metadata = createSeoMetadata("Forex, Crypto & Stock Markets", "Explore TRADElyx coverage across currency pairs, digital assets, and global equities, including setup levels and typical timeframes.", "/markets");
@@ -100,36 +99,6 @@ export default function MarketsPage() {
         ))}
       </div>
 
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-[#F4F6FA]">
-            Sample Crypto Setup Illustration
-          </h2>
-          <Link
-            href="/register"
-            className="text-sm text-[#4A9EFF] hover:text-[#7B6EF6] transition-colors"
-          >
-            Access signals →
-          </Link>
-        </div>
-        <SignalSetupChart
-          input={{
-            instrument: "BTCUSDT",
-            market: "CRYPTO",
-            direction: "SELL",
-            entryType: "MARKET",
-            entryPrice: 65400,
-            entryPriceHigh: null,
-            stopLoss: 66800,
-            targets: [
-              { level: 1, price: 63200 },
-              { level: 2, price: 61500 },
-            ],
-            timeframe: "1H",
-            pipDecimal: 2,
-          }}
-        />
-      </div>
     </div>
   );
 }

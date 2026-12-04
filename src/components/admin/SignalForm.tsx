@@ -10,8 +10,7 @@ import {
 } from "@/components/ui/FormInputs";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { CandlestickSetupPreview } from "@/components/signals/CandlestickSetupPreview";
-import type { AccessTier, Direction, EntryType, Market } from "@/types";
-import { formatSignalPrice } from "@/lib/signals/format-price";
+import type { AccessTier, ChartInput, Direction, EntryType, Market } from "@/types";
 
 export interface InstrumentOption {
   id: string;
@@ -26,38 +25,6 @@ export interface MarketOption {
   id: string;
   code: Market;
   name: string;
-}
-
-function sampleEntry(market: Market, symbol: string) {
-  if (market === "FOREX") return symbol.includes("JPY") ? 150 : symbol.includes("XAU") ? 2350 : 1.085;
-  if (market === "CRYPTO") {
-    if (symbol.startsWith("BTC")) return 65000;
-    if (symbol.startsWith("ETH")) return 3200;
-    if (symbol.startsWith("BNB")) return 580;
-    if (symbol.startsWith("SOL")) return 145;
-    if (symbol.startsWith("XRP")) return 0.52;
-    if (symbol.startsWith("ADA")) return 0.45;
-    return 0.15;
-  }
-  if (symbol === "TSLA") return 350;
-  if (symbol === "NVDA") return 130;
-  if (symbol === "MSFT") return 420;
-  if (symbol === "AMZN") return 190;
-  if (symbol === "GOOGL") return 175;
-  return 220;
-}
-
-function sampleLevels(instrument: InstrumentOption, direction: Direction) {
-  const entry = sampleEntry(instrument.marketCode, instrument.symbol);
-  const isStandardForex = instrument.marketCode === "FOREX" && !instrument.symbol.includes("JPY") && !instrument.symbol.includes("XAU");
-  const delta = isStandardForex ? 0.0045 : 0.015;
-  const stop = direction === "BUY" ? entry * (1 - delta) : entry * (1 + delta);
-  const target = direction === "BUY" ? entry * (1 + delta * 2) : entry * (1 - delta * 2);
-  return {
-    entry: formatSignalPrice(entry, instrument.marketCode, instrument.symbol, instrument.pipDecimal),
-    stop: formatSignalPrice(stop, instrument.marketCode, instrument.symbol, instrument.pipDecimal),
-    target: formatSignalPrice(target, instrument.marketCode, instrument.symbol, instrument.pipDecimal),
-  };
 }
 
 interface SignalFormProps {
@@ -99,7 +66,6 @@ export function SignalForm({
   const initialInstrument = instruments.find((instrument) => instrument.id === initial?.instrumentId)
     ?? instruments.find((instrument) => instrument.marketId === initialMarketId);
   const initialDirection = initial?.direction ?? "BUY";
-  const initialLevels = initialInstrument ? sampleLevels(initialInstrument, initialDirection) : null;
   const [marketId, setMarketId] = useState(initialMarketId);
   const filteredInstruments = useMemo(
     () => instruments.filter((i) => i.marketId === marketId),
@@ -112,10 +78,10 @@ export function SignalForm({
   const [direction, setDirection] = useState<Direction>(initialDirection);
   const [accessTier, setAccessTier] = useState<AccessTier>(initial?.accessTier ?? "FREE");
   const [entryType, setEntryType] = useState<EntryType>(initial?.entryType ?? "MARKET");
-  const [entryPrice, setEntryPrice] = useState(initial?.entryPrice ?? initialLevels?.entry ?? "1.0850");
+  const [entryPrice, setEntryPrice] = useState(initial?.entryPrice ?? "");
   const [entryPriceHigh, setEntryPriceHigh] = useState(initial?.entryPriceHigh ?? "");
-  const [stopLoss, setStopLoss] = useState(initial?.stopLoss ?? initialLevels?.stop ?? "1.0800");
-  const [tp1, setTp1] = useState(initial?.tp1 ?? initialLevels?.target ?? "1.0920");
+  const [stopLoss, setStopLoss] = useState(initial?.stopLoss ?? "");
+  const [tp1, setTp1] = useState(initial?.tp1 ?? "");
   const [tp2, setTp2] = useState(initial?.tp2 ?? "");
   const [tp3, setTp3] = useState(initial?.tp3 ?? "");
   const [timeframe, setTimeframe] = useState(initial?.timeframe ?? "4H");
@@ -131,23 +97,24 @@ export function SignalForm({
     instruments.find((i) => i.id === instrumentId) ?? filteredInstruments[0];
   const activeMarket = markets.find((m) => m.id === marketId);
 
-  function applySampleLevels(instrument: InstrumentOption, market: Market) {
+  function clearSetupLevels() {
     if (mode !== "create") return;
-    const levels = sampleLevels({ ...instrument, marketCode: market }, direction);
-    setEntryPrice(levels.entry);
+    setEntryPrice("");
     setEntryPriceHigh("");
-    setStopLoss(levels.stop);
-    setTp1(levels.target);
+    setStopLoss("");
+    setTp1("");
     setTp2("");
     setTp3("");
   }
 
-  const previewChartInput = useMemo(() => {
-    const ep = parseFloat(entryPrice) || 1;
-    const sl = parseFloat(stopLoss) || 0.9;
+  const previewChartInput = useMemo<ChartInput | null>(() => {
+    const ep = Number(entryPrice);
+    const sl = Number(stopLoss);
     const targets = [tp1, tp2, tp3]
       .map((val, idx) => ({ level: idx + 1, price: parseFloat(val) }))
-      .filter((t) => !Number.isNaN(t.price) && t.price > 0);
+      .filter((t) => Number.isFinite(t.price) && t.price > 0);
+
+    if (!Number.isFinite(ep) || ep <= 0 || !Number.isFinite(sl) || sl <= 0 || targets.length === 0) return null;
 
     return {
       instrument: activeInstrument?.symbol ?? "EURUSD",
@@ -157,7 +124,7 @@ export function SignalForm({
       entryPrice: ep,
       entryPriceHigh: entryPriceHigh ? parseFloat(entryPriceHigh) : null,
       stopLoss: sl,
-      targets: targets.length > 0 ? targets : [{ level: 1, price: ep * 1.01 }],
+      targets,
       timeframe,
       pipDecimal: activeInstrument?.pipDecimal ?? 4,
     };
@@ -243,7 +210,7 @@ export function SignalForm({
                 if (firstInst) {
                   setInstrumentId(firstInst.id);
                   const nextMarket = markets.find((item) => item.id === nextM);
-                  if (nextMarket) applySampleLevels(firstInst, nextMarket.code);
+                  if (nextMarket) clearSetupLevels();
                 }
               }}
               options={markets.map((m) => ({ value: m.id, label: m.name }))}
@@ -254,7 +221,7 @@ export function SignalForm({
               onChange={(e) => {
                 setInstrumentId(e.target.value);
                 const nextInstrument = instruments.find((item) => item.id === e.target.value);
-                if (nextInstrument) applySampleLevels(nextInstrument, nextInstrument.marketCode);
+                if (nextInstrument) clearSetupLevels();
               }}
               options={filteredInstruments.map((i) => ({
                 value: i.id,
@@ -267,7 +234,10 @@ export function SignalForm({
             <GlassSelect
               label="Direction"
               value={direction}
-              onChange={(e) => setDirection(e.target.value as Direction)}
+              onChange={(e) => {
+                setDirection(e.target.value as Direction);
+                clearSetupLevels();
+              }}
               options={[
                 { value: "BUY", label: "BUY" },
                 { value: "SELL", label: "SELL" },
@@ -399,7 +369,13 @@ export function SignalForm({
           Live Setup Illustration Preview
         </p>
         <p className="text-xs text-[#AAB6C7]/75">Illustrative candlesticks from these levels; confirm current pricing before publishing.</p>
-        <CandlestickSetupPreview input={previewChartInput} />
+        {previewChartInput ? (
+          <CandlestickSetupPreview input={previewChartInput} />
+        ) : (
+          <div className="flex min-h-48 items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 text-center text-sm text-[#AAB6C7]">
+            Enter actual entry, stop-loss, and TP1 levels to preview this setup.
+          </div>
+        )}
       </div>
     </div>
   );

@@ -2,12 +2,9 @@ import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { AccessBadge, MarketBadge, SignalStatusBadge } from "@/components/ui/Badges";
-import { CandlestickSetupPreview } from "@/components/signals/CandlestickSetupPreview";
-import type { ChartInput } from "@/types";
+import { AccessBadge, MarketBadge } from "@/components/ui/Badges";
 import { getPublicProPricing } from "@/lib/plans/public-pricing";
 import { formatNgn } from "@/lib/payments/paystack";
-import { getPerformanceStats } from "@/lib/performance/stats";
 import { createSeoMetadata } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
@@ -16,23 +13,6 @@ const homeDescription = "Explore structured Forex, cryptocurrency and stock mark
 export const metadata: Metadata = {
   ...createSeoMetadata(homeTitle, homeDescription, "/"),
   title: { absolute: homeTitle },
-};
-
-const SAMPLE_CHART_INPUT: ChartInput = {
-  instrument: "EURUSD",
-  market: "FOREX",
-  direction: "BUY",
-  entryType: "LIMIT",
-  entryPrice: 1.085,
-  entryPriceHigh: 1.087,
-  stopLoss: 1.08,
-  targets: [
-    { level: 1, price: 1.092 },
-    { level: 2, price: 1.097 },
-    { level: 3, price: 1.102 },
-  ],
-  timeframe: "4H",
-  pipDecimal: 4,
 };
 
 const MARKETS = [
@@ -134,16 +114,15 @@ const HOME_FAQS = [
 ];
 
 export default async function HomePage() {
-  const [proPricing, performance] = await Promise.all([getPublicProPricing(), getPerformanceStats()]);
-  const averageR = performance.averageR === null ? "—" : `${performance.averageR > 0 ? "+" : ""}${performance.averageR.toFixed(1)}R`;
+  const proPricing = await getPublicProPricing();
   return (
     <div className="pb-12">
       {/* ── 1. HERO ──────────────────────────────────────────────── */}
       <section className="relative overflow-hidden pt-10 pb-20 sm:pt-16 sm:pb-28">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="mx-auto grid max-w-4xl grid-cols-1 items-center gap-12">
             {/* Left copy */}
-            <div className="lg:col-span-7 space-y-7 text-center lg:text-left">
+            <div className="space-y-7 text-center">
               <div className="inline-flex items-center gap-2 glass-l1 rounded-full px-4 py-1.5 text-xs font-medium text-[#AAB6C7]">
                 <span className="w-2 h-2 rounded-full bg-[#4A9EFF] animate-pulse" />
                 <span>Liquid Glass Financial Intelligence</span>
@@ -155,13 +134,13 @@ export default async function HomePage() {
                 Better-informed decisions.
               </h1>
 
-              <p className="text-base sm:text-lg text-[#AAB6C7] max-w-xl mx-auto lg:mx-0 leading-relaxed">
+              <p className="mx-auto max-w-2xl text-base leading-relaxed text-[#AAB6C7] sm:text-lg">
                 Explore analyst-curated Forex, Crypto, and Stock signal setups in
                 one calm, precision-engineered workspace—with transparent levels,
                 risk zones, and revision history.
               </p>
 
-              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-1">
+              <div className="flex flex-col items-center justify-center gap-4 pt-1 sm:flex-row">
                 <Link
                   href="/register"
                   className="glass-btn glass-btn-primary px-7 py-3.5 text-sm sm:text-base rounded-2xl w-full sm:w-auto"
@@ -181,64 +160,11 @@ export default async function HomePage() {
               </p>
             </div>
 
-            <div className="lg:col-span-5 min-w-0">
-              <div className="mb-3 flex items-center justify-between gap-2 px-1">
-                <span className="text-xs font-semibold text-[#F4F6FA]">EUR/USD <span className="text-[#AAB6C7]">? BUY setup</span></span>
-                <span className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[10px] text-[#AAB6C7]">4H ? ILLUSTRATION</span>
-              </div>
-              <CandlestickSetupPreview input={SAMPLE_CHART_INPUT} />
-              <p className="mt-2 text-center text-[11px] text-[#AAB6C7]/75">Entry, invalidation and targets at a glance ? Not live market data</p>
-            </div>
+
           </div>
         </div>
       </section>
 
-      {/* ── 2. SAMPLE SIGNAL SETUP GRAPHIC ───────────────────────── */}
-      <section className="py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-5 space-y-5">
-              <span className="text-xs font-semibold uppercase tracking-widest text-[#4A9EFF]">
-                Deterministic Chart Engine
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-[#F4F6FA]">
-                Every setup visualized with exact risk zones
-              </h2>
-              <p className="text-sm sm:text-base text-[#AAB6C7] leading-relaxed">
-                Each signal generates a clean setup illustration directly from the
-                analyst&apos;s entry zone, stop-loss, and take-profit targets—with
-                calculated risk-to-reward ratios and PNG export.
-              </p>
-              <div className="space-y-3 pt-2">
-                <div className="glass-l1 rounded-xl p-3.5 flex items-center justify-between text-sm">
-                  <span className="text-[#AAB6C7]">Entry Zone (LIMIT)</span>
-                  <span className="font-mono tabular-nums font-semibold text-[#4A9EFF]">
-                    1.0850 – 1.0870
-                  </span>
-                </div>
-                <div className="glass-l1 rounded-xl p-3.5 flex items-center justify-between text-sm">
-                  <span className="text-[#AAB6C7]">Stop Loss</span>
-                  <span className="font-mono tabular-nums font-semibold text-[#DC6868]">
-                    1.0800
-                  </span>
-                </div>
-                <div className="glass-l1 rounded-xl p-3.5 flex items-center justify-between text-sm">
-                  <span className="text-[#AAB6C7]">Targets (TP1 / TP2 / TP3)</span>
-                  <span className="font-mono tabular-nums font-semibold text-[#16A36A]">
-                    1.0920 · 1.0970 · 1.1020
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-7">
-              <CandlestickSetupPreview input={SAMPLE_CHART_INPUT} />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── 3. SUPPORTED MARKETS ─────────────────────────────────── */}
       <section className="py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
@@ -258,9 +184,8 @@ export default async function HomePage() {
             {MARKETS.map((m) => (
               <GlassCard key={m.code} level={2} hover className="p-6 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="mb-4">
                     <MarketBadge market={m.code} />
-                    <SignalStatusBadge status="ACTIVE" />
                   </div>
                   <h3 className="text-xl font-bold text-[#F4F6FA] mb-1">
                     {m.title}
@@ -430,25 +355,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section aria-labelledby="live-performance-title" className="py-14">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <GlassCard level={2} className="space-y-5 border border-white/10 p-6 sm:p-8">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-widest text-[#D6B46A]">Measured in R</span>
-                <h2 id="live-performance-title" className="mt-1 text-2xl font-bold text-[#F4F6FA]">Live signal performance</h2>
-                <p className="mt-1 text-sm text-[#AAB6C7]">Closed live signals from the public results ledger.</p>
-              </div>
-              <Link href="/performance" className="text-sm font-semibold text-[#8FC7B8] hover:text-white">View performance →</Link>
-            </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3"><p className="text-xs text-[#AAB6C7]">Win rate</p><p className="mt-1 text-lg font-bold tabular-nums text-[#F4F6FA]">{performance.winRate === null ? "—" : `${performance.winRate.toFixed(1)}%`}</p></div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3"><p className="text-xs text-[#AAB6C7]">Signals tracked</p><p className="mt-1 text-lg font-bold tabular-nums text-[#F4F6FA]">{performance.total}</p></div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3"><p className="text-xs text-[#AAB6C7]">Average R</p><p className="mt-1 text-lg font-bold tabular-nums text-[#F4F6FA]">{averageR}</p></div>
-            </div>
-          </GlassCard>
-        </div>
-      </section>
+
 
       {/* ── 7. FAQ PREVIEW ───────────────────────────────────────── */}
       <section className="py-16">

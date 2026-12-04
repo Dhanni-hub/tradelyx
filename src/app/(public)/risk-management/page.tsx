@@ -38,8 +38,7 @@ export default function RiskManagementPage() {
 
       <GlassCard level={2} className="space-y-3 p-5 sm:p-6">
         <h2 className="text-lg font-semibold text-[#F4F6FA]">How to read recorded performance</h2>
-        <p className="text-sm leading-relaxed text-[#AAB6C7]">The public performance page uses the outcome and R-multiple stored when a signal is closed. It does not include member-specific sizing, transaction costs, funding, or proof of executed trades. Historical signal outcomes are not independently verified trading-account returns.</p>
-        <Link href="/performance" className="inline-flex text-sm font-semibold text-[#D6B46A] hover:text-[#F4F6FA]">Review the calculation method <span aria-hidden="true" className="ml-1">→</span></Link>
+        <p className="text-sm leading-relaxed text-[#AAB6C7]">TRADElyx does not yet publish a live performance record. When live signal outcomes are recorded, the calculation method and its limitations will be shown alongside them. Signal levels are not proof of executed trades or account returns.</p>
       </GlassCard>
 
       <p className="text-xs leading-relaxed text-[#AAB6C7]">Trading Forex, cryptocurrency, and stocks involves risk, and you may lose some or all of your capital. Signals are informational and educational, not personalized financial advice. Read the <Link href="/risk-disclosure" className="underline underline-offset-2">full risk disclosure</Link>.</p>
