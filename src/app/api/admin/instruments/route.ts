@@ -7,6 +7,7 @@ import type { Market } from "@/types";
 
 const createInstrumentSchema = z.object({
   marketId: z.string().min(1).max(64),
+  name: z.string().trim().min(1).max(120).optional(),
   symbol: z.string()
     .trim()
     .min(2)
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
       data: {
         marketId: market.id,
         symbol,
-        name: symbol,
+        name: parsed.data.name ?? symbol,
         pipDecimal: defaultPipDecimal(market.code, symbol),
         isActive: true,
       },

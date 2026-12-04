@@ -27,6 +27,18 @@ export interface MarketOption {
   name: string;
 }
 
+interface GlobalInstrumentOption {
+  symbol: string;
+  name: string;
+  exchange: string | null;
+  micCode: string | null;
+  country: string | null;
+  currency: string | null;
+  instrumentType: string | null;
+  pipDecimal: number;
+  marketCode: Market;
+}
+
 interface SignalFormProps {
   markets: MarketOption[];
   instruments: InstrumentOption[];
@@ -87,6 +99,10 @@ export function SignalForm({
   const [instrumentPickerOpen, setInstrumentPickerOpen] = useState(false);
   const [instrumentActiveIndex, setInstrumentActiveIndex] = useState(0);
   const [creatingInstrument, setCreatingInstrument] = useState(false);
+  const [catalogResults, setCatalogResults] = useState<GlobalInstrumentOption[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [catalogSearchedQuery, setCatalogSearchedQuery] = useState("");
   const instrumentPickerRef = useRef<HTMLDivElement>(null);
   const [direction, setDirection] = useState<Direction>(initialDirection);
   const [accessTier, setAccessTier] = useState<AccessTier>(initial?.accessTier ?? "FREE");
@@ -108,6 +124,7 @@ export function SignalForm({
 
   const activeInstrument = allInstruments.find((instrument) => instrument.id === instrumentId);
   const activeMarket = markets.find((m) => m.id === marketId);
+  const activeMarketCode = activeMarket?.code;
 
   const searchText = instrumentSearch.trim();
   const normalizedSearch = searchText.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -133,16 +150,68 @@ export function SignalForm({
         || (activeMarket.code === "STOCKS" && /^[A-Z0-9._-]{2,16}:[A-Z0-9][A-Z0-9._/-]{1,23}$/.test(searchText.toUpperCase()))
       ),
   );
+  const catalogMatches = catalogResults.filter((result) => {
+    const exchange = result.exchange?.trim().toUpperCase();
+    const symbol = activeMarket?.code === "STOCKS" && exchange && /^[A-Z0-9._-]{2,16}$/.test(exchange)
+      ? exchange + ":" + result.symbol.toUpperCase()
+      : result.symbol.toUpperCase();
+    return !filteredInstruments.some((instrument) => instrument.symbol.toUpperCase() === symbol);
+  });
+  const catalogOptionStart = instrumentMatches.length;
+  const createOptionIndex = catalogOptionStart + catalogMatches.length;
 
   useEffect(() => {
     function closeOnOutsidePointer(event: MouseEvent) {
       if (!instrumentPickerRef.current?.contains(event.target as Node)) {
         setInstrumentPickerOpen(false);
+        setCatalogLoading(false);
       }
     }
     document.addEventListener("mousedown", closeOnOutsidePointer);
     return () => document.removeEventListener("mousedown", closeOnOutsidePointer);
   }, []);
+
+  useEffect(() => {
+    if (!instrumentPickerOpen || !activeMarketCode || searchText.length < 2) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setCatalogLoading(true);
+      setCatalogError(null);
+      try {
+        const params = new URLSearchParams({ q: searchText, market: activeMarketCode });
+        const response = await fetch("/api/admin/instruments/search?" + params.toString(), {
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => ({})) as {
+          error?: string;
+          results?: GlobalInstrumentOption[];
+        };
+        if (controller.signal.aborted) return;
+        if (!response.ok) {
+          setCatalogSearchedQuery(searchText);
+          setCatalogError(data.error ?? "Global instrument search is unavailable.");
+          setCatalogResults([]);
+          return;
+        }
+        setCatalogSearchedQuery(searchText);
+        setCatalogResults(Array.isArray(data.results) ? data.results : []);
+      } catch {
+        if (!controller.signal.aborted) {
+          setCatalogSearchedQuery(searchText);
+          setCatalogError("Could not reach the global instrument catalogue.");
+          setCatalogResults([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) setCatalogLoading(false);
+      }
+    }, 550);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [activeMarketCode, instrumentPickerOpen, searchText]);
 
   function clearSetupLevels() {
     if (mode !== "create") return;
@@ -159,19 +228,23 @@ export function SignalForm({
     setInstrumentSearch(instrument.symbol);
     setInstrumentPickerOpen(false);
     setInstrumentActiveIndex(0);
+    setCatalogResults([]);
+    setCatalogLoading(false);
+    setCatalogError(null);
+    setCatalogSearchedQuery("");
     setError(null);
     clearSetupLevels();
   }
 
-  async function addTypedInstrument() {
-    if (!activeMarket || !canCreateInstrument || creatingInstrument) return;
+  async function saveInstrument(symbol: string, name?: string) {
+    if (!activeMarket || creatingInstrument) return;
     setCreatingInstrument(true);
     setError(null);
     try {
       const response = await fetch("/api/admin/instruments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ marketId, symbol: symbolToCreate }),
+        body: JSON.stringify({ marketId, symbol, ...(name ? { name } : {}) }),
       });
       const data = await response.json().catch(() => ({})) as {
         error?: string;
@@ -191,6 +264,22 @@ export function SignalForm({
     } finally {
       setCreatingInstrument(false);
     }
+  }
+
+  function addTypedInstrument() {
+    if (!canCreateInstrument || creatingInstrument) return;
+    void saveInstrument(symbolToCreate);
+  }
+
+  function addCatalogInstrument(result: GlobalInstrumentOption) {
+    if (!activeMarket || creatingInstrument) return;
+    const exchange = result.exchange?.trim().toUpperCase();
+    const symbol = activeMarket.code === "STOCKS"
+      && exchange
+      && /^[A-Z0-9._-]{2,16}$/.test(exchange)
+      ? exchange + ":" + result.symbol.toUpperCase()
+      : result.symbol.toUpperCase();
+    void saveInstrument(symbol, result.name);
   }
 
   const previewChartInput = useMemo<ChartInput | null>(() => {
@@ -295,6 +384,10 @@ export function SignalForm({
                 const firstInst = allInstruments.find((instrument) => instrument.marketId === nextM);
                 setInstrumentId(firstInst?.id ?? "");
                 setInstrumentSearch(firstInst?.symbol ?? "");
+                setCatalogResults([]);
+                setCatalogError(null);
+                setCatalogSearchedQuery("");
+                setCatalogLoading(false);
                 setInstrumentPickerOpen(false);
                 clearSetupLevels();
               }}
@@ -315,9 +408,11 @@ export function SignalForm({
                   aria-activedescendant={instrumentPickerOpen
                     ? instrumentMatches[instrumentActiveIndex]
                       ? `signal-instrument-option-${instrumentMatches[instrumentActiveIndex].id}`
-                      : canCreateInstrument && instrumentActiveIndex === instrumentMatches.length
-                        ? "signal-instrument-add-option"
-                        : undefined
+                      : catalogMatches[instrumentActiveIndex - catalogOptionStart]
+                        ? `signal-instrument-catalog-option-${instrumentActiveIndex - catalogOptionStart}`
+                        : canCreateInstrument && instrumentActiveIndex === createOptionIndex
+                          ? "signal-instrument-add-option"
+                          : undefined
                     : undefined}
                   autoComplete="off"
                   className="input-glass w-full"
@@ -327,6 +422,10 @@ export function SignalForm({
                   onChange={(event) => {
                     setInstrumentSearch(event.target.value);
                     setInstrumentId("");
+                    setCatalogResults([]);
+                    setCatalogError(null);
+                    setCatalogSearchedQuery("");
+                    setCatalogLoading(false);
                     setInstrumentPickerOpen(true);
                     setInstrumentActiveIndex(0);
                     setError(null);
@@ -335,10 +434,11 @@ export function SignalForm({
                   onKeyDown={(event) => {
                     if (event.key === "Escape") {
                       setInstrumentPickerOpen(false);
+                      setCatalogLoading(false);
                     } else if (event.key === "ArrowDown") {
                       event.preventDefault();
                       setInstrumentPickerOpen(true);
-                      const lastOptionIndex = instrumentMatches.length + Number(canCreateInstrument) - 1;
+                      const lastOptionIndex = createOptionIndex + Number(canCreateInstrument) - 1;
                       setInstrumentActiveIndex((index) => Math.min(index + 1, Math.max(lastOptionIndex, 0)));
                     } else if (event.key === "ArrowUp") {
                       event.preventDefault();
@@ -347,9 +447,12 @@ export function SignalForm({
                       if (instrumentActiveIndex < instrumentMatches.length && instrumentMatches[instrumentActiveIndex]) {
                         event.preventDefault();
                         chooseInstrument(instrumentMatches[instrumentActiveIndex]);
+                      } else if (instrumentActiveIndex < createOptionIndex && catalogMatches[instrumentActiveIndex - catalogOptionStart]) {
+                        event.preventDefault();
+                        addCatalogInstrument(catalogMatches[instrumentActiveIndex - catalogOptionStart]);
                       } else if (canCreateInstrument) {
                         event.preventDefault();
-                        void addTypedInstrument();
+                        addTypedInstrument();
                       }
                     }
                   }}
@@ -380,6 +483,42 @@ export function SignalForm({
                         {instrument.id === instrumentId && <span className="text-xs text-[#78D9A6]">Selected</span>}
                       </button>
                     ))}
+                    {catalogLoading && (
+                      <p className="px-3 py-2 text-xs text-[#AAB6C7]" role="status">
+                        Searching the global instrument catalogue…
+                      </p>
+                    )}
+                    {catalogMatches.map((instrument, index) => {
+                      const activeIndex = catalogOptionStart + index;
+                      const providerLocation = [instrument.exchange, instrument.country].filter(Boolean).join(" · ");
+                      const selectedSymbol = activeMarket?.code === "STOCKS" && instrument.exchange
+                        ? instrument.exchange + ":" + instrument.symbol
+                        : instrument.symbol;
+                      return (
+                        <button
+                          key={(instrument.exchange ?? "") + ":" + instrument.symbol + ":" + instrument.marketCode}
+                          id={"signal-instrument-catalog-option-" + index}
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          disabled={creatingInstrument}
+                          className={"flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition-colors disabled:opacity-60 " + (activeIndex === instrumentActiveIndex ? "bg-white/10" : "hover:bg-white/[0.06]")}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onMouseEnter={() => setInstrumentActiveIndex(activeIndex)}
+                          onClick={() => addCatalogInstrument(instrument)}
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-semibold text-[#F4F6FA]">{selectedSymbol}</span>
+                            <span className="block truncate text-xs text-[#AAB6C7]">{instrument.name}</span>
+                            {providerLocation && <span className="block truncate text-xs text-[#858E9A]">{providerLocation}</span>}
+                          </span>
+                          <span className="shrink-0 rounded-full border border-[#D6B46A]/20 px-2 py-1 text-[11px] font-semibold text-[#D6B46A]">Add</span>
+                        </button>
+                      );
+                    })}
+                    {catalogError && (
+                      <p className="px-3 py-2 text-xs leading-relaxed text-[#F07878]" role="alert">{catalogError}</p>
+                    )}
                     {canCreateInstrument && (
                       <button
                         id="signal-instrument-add-option"
@@ -387,24 +526,46 @@ export function SignalForm({
                         role="option"
                         aria-selected={false}
                         disabled={creatingInstrument}
-                        className={`mt-1 flex w-full items-center gap-2 rounded-lg border-t border-white/10 px-3 py-3 text-left text-sm font-semibold text-[#D6B46A] disabled:opacity-60 ${instrumentActiveIndex === instrumentMatches.length ? "bg-white/10" : "hover:bg-white/[0.06]"}`}
+                        className={`mt-1 flex w-full items-center gap-2 rounded-lg border-t border-white/10 px-3 py-3 text-left text-sm font-semibold text-[#D6B46A] disabled:opacity-60 ${instrumentActiveIndex === createOptionIndex ? "bg-white/10" : "hover:bg-white/[0.06]"}`}
                         onMouseDown={(event) => event.preventDefault()}
-                        onMouseEnter={() => setInstrumentActiveIndex(instrumentMatches.length)}
+                        onMouseEnter={() => setInstrumentActiveIndex(createOptionIndex)}
                         onClick={() => void addTypedInstrument()}
                       >
                         {creatingInstrument ? "Adding…" : `+ Add ${symbolToCreate} to ${activeMarket?.name ?? "market"}`}
                       </button>
                     )}
-                    {instrumentMatches.length === 0 && !canCreateInstrument && (
-                      <p className="px-3 py-3 text-sm text-[#AAB6C7]">No matching active instrument. Enter a ticker to add it.</p>
+                    {instrumentPickerOpen && searchText.length < 2 && instrumentMatches.length === 0 && (
+                      <p className="px-3 py-3 text-sm text-[#AAB6C7]">Type at least 2 characters to search the global catalogue.</p>
+                    )}
+                    {instrumentMatches.length === 0
+                      && catalogMatches.length === 0
+                      && !canCreateInstrument
+                      && !catalogLoading
+                      && !catalogError
+                      && catalogSearchedQuery === searchText
+                      && (
+                        <p className="px-3 py-3 text-sm text-[#AAB6C7]">No matching instruments were found in the global catalogue.</p>
+                      )}
+                    {instrumentMatches.length === 0
+                      && catalogMatches.length === 0
+                      && !canCreateInstrument
+                      && !catalogLoading
+                      && !catalogError
+                      && searchText.length >= 2
+                      && catalogSearchedQuery !== searchText
+                      && (
+                        <p className="px-3 py-3 text-sm text-[#AAB6C7]">Searching the global catalogue…</p>
+                      )}
+                    {instrumentMatches.length === 0 && !canCreateInstrument && searchText.length >= 2 && catalogError && (
+                      <p className="px-3 py-3 text-sm text-[#AAB6C7]">You can still add a valid ticker manually.</p>
                     )}
                     <p className="px-3 pb-2 pt-1 text-xs text-[#858E9A]">
-                      {filteredInstruments.length} active {filteredInstruments.length === 1 ? "instrument" : "instruments"} · type to filter
+                      {filteredInstruments.length} saved {filteredInstruments.length === 1 ? "instrument" : "instruments"} · global search shows provider-supported symbols
                     </p>
                   </div>
                 )}
               </div>
-              <p className="text-xs text-[#AAB6C7]">Search existing symbols or add a ticker. For stocks, use EXCHANGE:TICKER when needed, such as NYSE:IBM.</p>
+              <p className="text-xs text-[#AAB6C7]">Search the provider catalogue or add a ticker manually. Stock listings can include an exchange, such as NYSE:IBM.</p>
             </div>
           </div>
 

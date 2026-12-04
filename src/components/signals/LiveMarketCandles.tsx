@@ -73,6 +73,7 @@ export function LiveMarketCandles({
   const mountRef = useRef<HTMLDivElement>(null);
   const [loadError, setLoadError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [retryCount, setRetryCount] = useState(0);
   const providerSymbol = toTradingViewSymbol(market, instrument);
   const interval = toTradingViewInterval(timeframe);
 
@@ -82,12 +83,29 @@ export function LiveMarketCandles({
 
     setLoadError(false);
     setIsLoading(true);
+    mount.className = "tradingview-widget-container h-full w-full";
+    mount.style.height = "100%";
+    mount.style.width = "100%";
     mount.replaceChildren();
 
     const widgetRoot = document.createElement("div");
     widgetRoot.className = "tradingview-widget-container__widget";
     widgetRoot.style.width = "100%";
-    widgetRoot.style.height = "100%";
+    widgetRoot.style.height = "calc(100% - 24px)";
+
+    const copyright = document.createElement("div");
+    copyright.className = "tradingview-widget-copyright";
+    copyright.style.height = "24px";
+    copyright.style.fontSize = "11px";
+    copyright.style.lineHeight = "24px";
+    const chartLink = document.createElement("a");
+    chartLink.href = "https://www.tradingview.com/symbols/" + encodeURIComponent(providerSymbol) + "/";
+    chartLink.target = "_blank";
+    chartLink.rel = "noopener nofollow";
+    chartLink.textContent = instrument + " chart";
+    const trademark = document.createElement("span");
+    trademark.textContent = " · TradingView";
+    copyright.append(chartLink, trademark);
 
     const script = document.createElement("script");
     script.type = "text/javascript";
@@ -113,19 +131,24 @@ export function LiveMarketCandles({
       details: false,
       hotlist: false,
       withdateranges: false,
+      support_host: "https://www.tradingview.com",
     });
-    script.addEventListener("error", () => setLoadError(true), { once: true });
+    const handleScriptError = () => setLoadError(true);
+    script.addEventListener("error", handleScriptError, { once: true });
 
-    mount.append(widgetRoot, script);
     const widgetObserver = new MutationObserver(() => {
-      if (widgetRoot.querySelector("iframe")) {
+      if (mount.querySelector("iframe")) {
         setIsLoading(false);
         widgetObserver.disconnect();
       }
     });
-    widgetObserver.observe(widgetRoot, { childList: true, subtree: true });
+    // TradingView can add its iframe at different levels inside the embed
+    // container. Observe the whole mount node so the loading state cannot get
+    // stuck if its internal markup changes.
+    widgetObserver.observe(mount, { childList: true, subtree: true });
+    mount.append(widgetRoot, copyright, script);
     const fallbackTimer = window.setTimeout(() => {
-      if (!widgetRoot.querySelector("iframe")) {
+      if (!mount.querySelector("iframe")) {
         setLoadError(true);
       } else {
         setIsLoading(false);
@@ -135,10 +158,11 @@ export function LiveMarketCandles({
     return () => {
       if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
       widgetObserver.disconnect();
+      script.removeEventListener("error", handleScriptError);
       script.remove();
       mount.replaceChildren();
     };
-  }, [interval, providerSymbol]);
+  }, [instrument, interval, market, providerSymbol, retryCount]);
 
   const marketDataLabel = market === "STOCKS"
     ? "Stock data may be delayed by exchange"
@@ -164,15 +188,32 @@ export function LiveMarketCandles({
           aria-label={"TradingView candlestick chart for " + instrument}
         />
         {isLoading && !loadError && (
-          <div className="absolute inset-0 z-10 grid place-items-center bg-[#0B0B0D] text-sm text-[#AAB6C7]" role="status">
-            Connecting to the market feed…
+          <div className="absolute inset-0 z-10 grid place-items-center bg-[#0B0B0D] text-sm text-[#AAB6C7]" role="status" aria-live="polite">
+            Loading the live chart…
           </div>
         )}
         {loadError && (
-          <div className="absolute inset-0 z-10 grid place-items-center bg-[#0B0B0D] px-6 text-center">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#0B0B0D] px-6 text-center">
             <p className="max-w-sm text-sm leading-relaxed text-[#AAB6C7]">
-              The market chart could not load. Try again shortly or check the instrument&apos;s exchange symbol.
+              The chart provider did not load this symbol.
             </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setRetryCount((count) => count + 1)}
+                className="rounded-xl border border-white/15 px-4 py-2 text-sm font-semibold text-[#F4F6FA] hover:bg-white/[0.06]"
+              >
+                Retry chart
+              </button>
+              <a
+                href={"https://www.tradingview.com/chart/?symbol=" + encodeURIComponent(providerSymbol)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-semibold text-[#D6B46A] underline underline-offset-4"
+              >
+                Open on TradingView
+              </a>
+            </div>
           </div>
         )}
       </div>
