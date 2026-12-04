@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { AccessBadge, MarketBadge } from "@/components/ui/Badges";
+import { LandingSetupPreview } from "@/components/marketing/LandingSetupPreview";
 import { getPublicProPricing } from "@/lib/plans/public-pricing";
 import { formatNgn } from "@/lib/payments/paystack";
 import { createSeoMetadata } from "@/lib/seo/site";
@@ -120,9 +121,9 @@ export default async function HomePage() {
       {/* ── 1. HERO ──────────────────────────────────────────────── */}
       <section className="relative overflow-hidden pt-10 pb-20 sm:pt-16 sm:pb-28">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="mx-auto grid max-w-4xl grid-cols-1 items-center gap-12">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
             {/* Left copy */}
-            <div className="space-y-7 text-center">
+            <div className="space-y-7 text-center lg:col-span-6 lg:text-left">
               <div className="inline-flex items-center gap-2 glass-l1 rounded-full px-4 py-1.5 text-xs font-medium text-[#AAB6C7]">
                 <span className="w-2 h-2 rounded-full bg-[#4A9EFF] animate-pulse" />
                 <span>Liquid Glass Financial Intelligence</span>
@@ -134,13 +135,13 @@ export default async function HomePage() {
                 Better-informed decisions.
               </h1>
 
-              <p className="mx-auto max-w-2xl text-base leading-relaxed text-[#AAB6C7] sm:text-lg">
+              <p className="mx-auto max-w-2xl text-base leading-relaxed text-[#AAB6C7] sm:text-lg lg:mx-0">
                 Explore analyst-curated Forex, Crypto, and Stock signal setups in
                 one calm, precision-engineered workspace—with transparent levels,
                 risk zones, and revision history.
               </p>
 
-              <div className="flex flex-col items-center justify-center gap-4 pt-1 sm:flex-row">
+              <div className="flex flex-col items-center justify-center gap-4 pt-1 sm:flex-row lg:justify-start">
                 <Link
                   href="/register"
                   className="glass-btn glass-btn-primary px-7 py-3.5 text-sm sm:text-base rounded-2xl w-full sm:w-auto"
@@ -159,8 +160,9 @@ export default async function HomePage() {
                 Free tier included · NGN Paystack Pro upgrades · No automated trading
               </p>
             </div>
-
-
+            <div className="mx-auto w-full max-w-xl lg:col-span-6">
+              <LandingSetupPreview />
+            </div>
           </div>
         </div>
       </section>
