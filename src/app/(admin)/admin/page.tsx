@@ -5,12 +5,27 @@ import { prisma } from "@/lib/db/client";
 import { GlassCard, GlassPanel } from "@/components/ui/GlassCard";
 import { NavIcon, type NavIconName } from "@/components/ui/NavIcon";
 import { formatRegionalDate } from "@/lib/regions";
+import { hasPermission } from "@/lib/auth/session";
+import { getLagosDay } from "@/lib/analytics/site-metrics";
+import { SiteAnalyticsChart } from "@/components/analytics/SiteAnalyticsChart";
 
 export default async function AdminOverviewPage() {
-  await requireAdminPermission("signals.read");
+  const admin = await requireAdminPermission("signals.read");
 
   const now = new Date();
-  const [totalUsers, activeProCount, recentLogs] = await Promise.all([
+  const canViewAnalytics = await hasPermission(admin.id, "performance.view");
+  const endDay = getLagosDay(now);
+  const startDay = new Date(endDay);
+  startDay.setUTCDate(startDay.getUTCDate() - 29);
+  let analyticsUnavailable = false;
+  const dailyMetricsQuery = canViewAnalytics
+    ? prisma.siteDailyMetric.findMany({ where: { day: { gte: startDay, lte: endDay } }, orderBy: { day: "asc" } }).catch(() => {
+        analyticsUnavailable = true;
+        console.warn("Admin site analytics are unavailable; verify the additive analytics migration is applied.");
+        return [];
+      })
+    : Promise.resolve([]);
+  const [totalUsers, activeProCount, recentLogs, dailyMetrics] = await Promise.all([
     prisma.user.count(),
     prisma.subscription.count({
       where: {
@@ -24,7 +39,28 @@ export default async function AdminOverviewPage() {
       take: 8,
       include: { actor: { select: { email: true } } },
     }),
+    dailyMetricsQuery,
   ]);
+
+  const metricsByDay = new Map(dailyMetrics.map((metric) => [metric.day.toISOString().slice(0, 10), metric]));
+  const activityPoints = Array.from({ length: 30 }, (_, index) => {
+    const day = new Date(startDay);
+    day.setUTCDate(day.getUTCDate() + index);
+    const key = day.toISOString().slice(0, 10);
+    const metric = metricsByDay.get(key);
+    return {
+      day: key,
+      label: new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short", timeZone: "UTC" }).format(day),
+      pageViews: metric?.publicPageViews ?? 0,
+      telegramClicks: metric?.telegramLinkClicks ?? 0,
+      telegramConnections: metric?.telegramConnections ?? 0,
+    };
+  });
+  const activityTotals = activityPoints.reduce((totals, point) => ({
+    pageViews: totals.pageViews + point.pageViews,
+    telegramClicks: totals.telegramClicks + point.telegramClicks,
+    telegramConnections: totals.telegramConnections + point.telegramConnections,
+  }), { pageViews: 0, telegramClicks: 0, telegramConnections: 0 });
 
   return (
     <div className="space-y-8">
@@ -59,6 +95,36 @@ export default async function AdminOverviewPage() {
           </GlassCard>
         ))}
       </div>
+
+      {canViewAnalytics && (
+        <GlassCard level={1} className="space-y-5 p-4 sm:p-6">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-[#F4F6FA]">Public site activity</h2>
+              <p className="mt-1 text-sm text-[#AAB6C7]">Daily visits and Telegram engagement · last 30 days</p>
+            </div>
+            <span className="text-xs text-[#858E9A]">Africa/Lagos reporting days</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {[
+              { label: "Page views", value: activityTotals.pageViews, tone: "text-[#5BB8FF]" },
+              { label: "Telegram clicks", value: activityTotals.telegramClicks, tone: "text-[#D6B46A]" },
+              { label: "Telegram links", value: activityTotals.telegramConnections, tone: "text-[#53C78C]" },
+            ].map((metric) => (
+              <div key={metric.label} className="min-w-0 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                <p className="truncate text-[11px] text-[#AAB6C7] sm:text-xs">{metric.label}</p>
+                <p className={`mt-1 text-lg font-bold tabular-nums sm:text-xl ${metric.tone}`}>{metric.value.toLocaleString()}</p>
+              </div>
+            ))}
+          </div>
+          <SiteAnalyticsChart points={activityPoints} />
+          {analyticsUnavailable && (
+            <p role="status" className="rounded-xl border border-[#D6B46A]/20 bg-[#D6B46A]/[0.06] px-3 py-2 text-xs text-[#D6B46A]">
+              Analytics storage is not ready yet. Apply the pending additive database migration to begin recording activity.
+            </p>
+          )}
+        </GlassCard>
+      )}
 
       <GlassPanel
         title="Recent Audit Activity"

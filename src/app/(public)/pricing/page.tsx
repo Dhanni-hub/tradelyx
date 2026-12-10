@@ -3,7 +3,7 @@ import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { AccessBadge } from "@/components/ui/Badges";
 import { getPublicProPricing } from "@/lib/plans/public-pricing";
-import { formatNgn } from "@/lib/payments/paystack";
+import { PlanPriceDisplay } from "@/components/plans/PlanPriceDisplay";
 import { createSeoMetadata } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
@@ -68,21 +68,35 @@ export default async function PricingPage() {
         {/* Pro Tier */}
         <GlassCard
           level={2}
-          className="p-8 flex flex-col justify-between border-[rgba(214,180,106,0.35)]"
+          className="relative isolate overflow-hidden p-8 flex flex-col justify-between border-[rgba(214,180,106,0.35)] shadow-[0_18px_70px_rgba(214,180,106,0.08)]"
         >
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-[#D6B46A]/35" />
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-2xl font-bold text-[#F4F6FA]">Pro</h2>
               <AccessBadge tier="PRO" />
             </div>
-            <p className="text-4xl font-bold text-gradient-gold tabular-nums mb-2">
-              {proPricing ? formatNgn(proPricing.priceKobo) : "See current pricing"}
-              {proPricing && <span className="text-sm font-normal text-[#AAB6C7]"> / {proPricing.durationDays} days</span>}
-            </p>
+            {proPricing ? (
+              <PlanPriceDisplay
+                priceKobo={proPricing.priceKobo}
+                originalPriceKobo={proPricing.originalPriceKobo}
+                durationDays={proPricing.durationDays}
+              />
+            ) : <p className="text-2xl font-bold text-[#F4F6FA]">See current pricing</p>}
             <p className="text-sm text-[#AAB6C7] mb-6">
-              Full access to every Pro setup across all markets, paid once via Paystack.
+              {proPricing?.description ?? "Review the current Pro features and access terms before subscribing."}
             </p>
-            <ul className="space-y-3 text-sm text-[#F4F6FA] mb-8">
+            {proPricing?.benefits.length ? (
+              <ul className="space-y-3 text-sm text-[#F4F6FA] mb-8">
+                {proPricing.benefits.map((benefit) => (
+                  <li key={benefit} className="flex items-start gap-2.5">
+                    <span aria-hidden="true" className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[#D6B46A]/10 text-xs text-[#D6B46A]">✓</span>
+                    <span>{benefit}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <ul className={`space-y-3 text-sm text-[#F4F6FA] mb-8 ${proPricing ? "hidden" : ""}`}>
               <li className="flex items-center gap-2.5">
                 <span className="text-[#D6B46A]">★</span> Everything in Free
               </li>

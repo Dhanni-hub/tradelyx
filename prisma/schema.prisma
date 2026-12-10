@@ -492,3 +492,12 @@ model PlatformSetting {
 
   @@index([key])
 }
+
+model SiteDailyMetric {
+  id                  String   @id @default(cuid())
+  day                 DateTime @unique @db.Date
+  publicPageViews     Int      @default(0)
+  telegramLinkClicks  Int      @default(0)
+  telegramConnections Int      @default(0)
+  updatedAt           DateTime @updatedAt
+}

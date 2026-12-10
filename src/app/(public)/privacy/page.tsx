@@ -11,7 +11,7 @@ export default function PrivacyPage() {
         <h1 className="text-3xl sm:text-4xl font-bold text-[#F4F6FA]">
           Privacy Policy
         </h1>
-        <p className="text-sm text-[#AAB6C7]">Last updated: November 2026</p>
+        <p className="text-sm text-[#AAB6C7]">Last updated: December 2026</p>
       </div>
 
       <GlassCard level={1} className="p-6 sm:p-8 space-y-6 text-sm text-[#AAB6C7] leading-relaxed">
@@ -34,7 +34,17 @@ export default function PrivacyPage() {
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold text-[#F4F6FA]">3. Security</h2>
+          <h2 className="text-lg font-semibold text-[#F4F6FA]">3. Aggregate Site Activity</h2>
+          <p>
+            We count public page views and Telegram link clicks or completed account links as daily totals to understand
+            general site usage. These analytics do not store visitor names, email addresses, page paths, or persistent
+            visitor identifiers. Network information may be processed temporarily to limit abuse, but is not included
+            in the daily analytics totals.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold text-[#F4F6FA]">4. Security</h2>
           <p>
             Passwords are hashed using bcrypt. Sessions and administrative
             actions are protected with server-side authorization and audit

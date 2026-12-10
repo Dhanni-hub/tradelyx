@@ -5,7 +5,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { AccessBadge, MarketBadge } from "@/components/ui/Badges";
 import { LandingSetupPreview } from "@/components/marketing/LandingSetupPreview";
 import { getPublicProPricing } from "@/lib/plans/public-pricing";
-import { formatNgn } from "@/lib/payments/paystack";
+import { PlanPriceDisplay } from "@/components/plans/PlanPriceDisplay";
 import { createSeoMetadata } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
@@ -94,7 +94,7 @@ const HOME_FAQS = [
   },
   {
     q: "Are the signal charts live market price feeds?",
-    a: "No. In this release, charts are deterministic setup illustrations generated directly from analyst-entered entry, stop-loss, and target levels.",
+    a: "Setup diagrams use the levels recorded by the analyst. Signal detail pages can also load live candles from TradingView; feed availability and quote delays vary by instrument and exchange.",
   },
   {
     q: "How does Pro membership billing work?",
@@ -155,6 +155,10 @@ export default async function HomePage() {
                   See how it works
                 </Link>
               </div>
+
+              <Link href="/trading-signals" className="inline-flex text-sm font-medium text-[#D6B46A] hover:text-[#F4F6FA]">
+                What to look for in a trading signals website <span aria-hidden="true" className="ml-1">→</span>
+              </Link>
 
               <p className="text-xs text-[#AAB6C7]/80">
                 Free tier included · NGN Paystack Pro upgrades · No automated trading
@@ -299,21 +303,36 @@ export default async function HomePage() {
             {/* Pro */}
             <GlassCard
               level={2}
-              className="p-7 flex flex-col justify-between border-[rgba(214,180,106,0.35)]"
+              className="relative isolate overflow-hidden p-7 flex flex-col justify-between border-[rgba(214,180,106,0.35)] shadow-[0_18px_70px_rgba(214,180,106,0.08)]"
             >
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-7 top-0 h-px bg-[#D6B46A]/35" />
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-xl font-bold text-[#F4F6FA]">Pro</h3>
                   <AccessBadge tier="PRO" />
                 </div>
-                <p className="text-3xl font-bold text-gradient-gold tabular-nums mb-2">
-                  {proPricing ? formatNgn(proPricing.priceKobo) : "See current pricing"}
-                  {proPricing && <span className="text-sm font-normal text-[#AAB6C7]"> / {proPricing.durationDays} days</span>}
-                </p>
+                {proPricing ? (
+                  <PlanPriceDisplay
+                    priceKobo={proPricing.priceKobo}
+                    originalPriceKobo={proPricing.originalPriceKobo}
+                    durationDays={proPricing.durationDays}
+                    compact
+                  />
+                ) : <p className="text-2xl font-bold text-[#F4F6FA]">See current pricing</p>}
                 <p className="text-sm text-[#AAB6C7] mb-6">
-                  Full access to all Pro setups, priority alerts, and extended history.
+                  {proPricing?.description ?? "Full access to published Pro features across supported markets."}
                 </p>
-                <ul className="space-y-3 text-sm text-[#F4F6FA] mb-8">
+                {proPricing?.benefits.length ? (
+                  <ul className="space-y-3 text-sm text-[#F4F6FA] mb-8">
+                    {proPricing.benefits.map((benefit) => (
+                      <li key={benefit} className="flex items-start gap-2.5">
+                        <span aria-hidden="true" className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[#D6B46A]/10 text-xs text-[#D6B46A]">✓</span>
+                        <span>{benefit}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <ul className={`space-y-3 text-sm text-[#F4F6FA] mb-8 ${proPricing ? "hidden" : ""}`}>
                   <li className="flex items-center gap-2.5">
                     <span className="text-[#D6B46A]">★</span> Everything in Free
                   </li>

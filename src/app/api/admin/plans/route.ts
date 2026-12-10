@@ -12,10 +12,17 @@ const planSchema = z.object({
   priceNgn: z.number().int().min(100),
   durationDays: z.number().int().min(1).max(365),
   promoNgn: z.number().int().min(100).optional().nullable(),
-  promoEndsAt: z.string().optional().nullable(),
+  promoEndsAt: z.string().datetime({ offset: true }).optional().nullable(),
   benefits: z.array(z.string().trim().min(2)).min(1),
   historyDays: z.number().int().min(1).max(365),
   isPublished: z.boolean(),
+}).superRefine((data, context) => {
+  if (data.promoNgn != null && data.promoNgn >= data.priceNgn) {
+    context.addIssue({ code: "custom", path: ["promoNgn"], message: "Discount price must be lower than the original price" });
+  }
+  if (data.promoNgn != null && data.promoEndsAt && new Date(data.promoEndsAt) <= new Date()) {
+    context.addIssue({ code: "custom", path: ["promoEndsAt"], message: "Discount end date must be in the future" });
+  }
 });
 
 export async function POST(request: Request) {
@@ -45,7 +52,7 @@ export async function POST(request: Request) {
   }
 
   const priceKobo = ngnToKobo(parsed.data.priceNgn);
-  const promoKobo = parsed.data.promoNgn ? ngnToKobo(parsed.data.promoNgn) : null;
+  const promoKobo = parsed.data.promoNgn != null ? ngnToKobo(parsed.data.promoNgn) : null;
 
   // Create immutable new PlanVersion — existing subscriptions retain their original version & terms
   const newVersion = await prisma.$transaction(async (tx) => {
@@ -57,7 +64,7 @@ export async function POST(request: Request) {
         priceKobo,
         durationDays: parsed.data.durationDays,
         promoKobo,
-        promoEndsAt: parsed.data.promoEndsAt ? new Date(parsed.data.promoEndsAt) : null,
+        promoEndsAt: promoKobo !== null && parsed.data.promoEndsAt ? new Date(parsed.data.promoEndsAt) : null,
         benefits: parsed.data.benefits,
         historyDays: parsed.data.historyDays,
         isPublished: parsed.data.isPublished,
@@ -80,6 +87,8 @@ export async function POST(request: Request) {
     entityId: newVersion.id,
     metadata: {
       priceKobo,
+      promoKobo,
+      promoEndsAt: newVersion.promoEndsAt?.toISOString() ?? null,
       durationDays: parsed.data.durationDays,
       isPublished: parsed.data.isPublished,
     },

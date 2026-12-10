@@ -6,6 +6,7 @@ import { paystackInitialize } from "@/lib/payments/paystack";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { audit } from "@/lib/audit/log";
 import { BILLING_CURRENCY } from "@/lib/regions";
+import { getEffectivePlanPrice } from "@/lib/plans/price";
 
 export async function POST(request: Request) {
   const user = await getApiUser();
@@ -36,11 +37,7 @@ export async function POST(request: Request) {
   }
 
   const version = plan.currentVersion;
-  const now = new Date();
-  const amountKobo =
-    version.promoKobo && version.promoEndsAt && version.promoEndsAt > now
-      ? version.promoKobo
-      : version.priceKobo;
+  const amountKobo = getEffectivePlanPrice(version).priceKobo;
 
   const reference = `TLX_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
 

@@ -31,6 +31,7 @@ export default async function AdminPlansPage() {
           priceNgn: v ? Math.round(v.priceKobo / 100) : 15000,
           durationDays: v?.durationDays ?? 30,
           promoNgn: v?.promoKobo ? Math.round(v.promoKobo / 100) : null,
+          promoEndsAt: v?.promoEndsAt?.toISOString() ?? null,
           historyDays: v?.historyDays ?? 30,
           benefitsText: Array.isArray(v?.benefits)
             ? (v.benefits as string[]).join("\n")

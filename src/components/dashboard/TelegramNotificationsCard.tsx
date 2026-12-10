@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { NavIcon } from "@/components/ui/NavIcon";
+import { trackPublicSiteMetric } from "@/lib/analytics/client";
 
 export function TelegramNotificationsCard({ linked }: { linked: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -16,6 +17,7 @@ export function TelegramNotificationsCard({ linked }: { linked: boolean }) {
       const response = await fetch("/api/telegram/link", { method: "POST" });
       const data = await response.json() as { url?: string; error?: string };
       if (!response.ok || !data.url) throw new Error(data.error ?? "Could not create a Telegram link.");
+      trackPublicSiteMetric("telegram_click");
       window.location.assign(data.url);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not connect Telegram.");

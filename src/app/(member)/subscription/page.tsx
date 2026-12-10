@@ -7,6 +7,8 @@ import { formatRegionalDate } from "@/lib/regions";
 import { GlassCard, GlassPanel } from "@/components/ui/GlassCard";
 import { AccessBadge } from "@/components/ui/Badges";
 import { UpgradeProButton } from "@/components/dashboard/UpgradeProButton";
+import { getEffectivePlanPrice } from "@/lib/plans/price";
+import { PlanPriceDisplay } from "@/components/plans/PlanPriceDisplay";
 
 export default async function SubscriptionPage() {
   const user = await requireAuth();
@@ -32,10 +34,7 @@ export default async function SubscriptionPage() {
   ]);
 
   const version = proPlan?.currentVersion;
-  const effectivePriceKobo =
-    version?.promoKobo && version.promoEndsAt && version.promoEndsAt > new Date()
-      ? version.promoKobo
-      : version?.priceKobo ?? 1500000;
+  const effectivePricing = version ? getEffectivePlanPrice(version) : null;
 
   return (
     <div className="space-y-6">
@@ -74,20 +73,31 @@ export default async function SubscriptionPage() {
           )}
         </div>
 
-        {!isPro && version && (
+        {!isPro && version && effectivePricing && (
           <UpgradeProButton
-            label={`Upgrade for ${formatNgn(effectivePriceKobo)} / ${version.durationDays}d`}
+            label={`Upgrade for ${formatNgn(effectivePricing.priceKobo)} / ${version.durationDays}d`}
           />
         )}
       </GlassCard>
 
       {/* Pro Plan Details */}
       {version && (
-        <GlassPanel title={version.displayName}>
+        <GlassPanel title={version.displayName} className="relative isolate overflow-hidden border border-[rgba(214,180,106,0.28)] shadow-[0_16px_55px_rgba(214,180,106,0.06)]">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-7 top-0 h-px bg-[#D6B46A]/35" />
           <p className="text-sm text-[#AAB6C7] mb-4">{version.description}</p>
-          <div className="flex items-baseline gap-2 mb-4">
+          <div className="mb-4">
+            {effectivePricing && (
+              <PlanPriceDisplay
+                priceKobo={effectivePricing.priceKobo}
+                originalPriceKobo={effectivePricing.originalPriceKobo}
+                durationDays={version.durationDays}
+              />
+            )}
+            <p className="mt-1 text-xs text-[#AAB6C7]">One-time Paystack NGN payment</p>
+          </div>
+          <div className="hidden" aria-hidden="true">
             <span className="text-3xl font-bold text-gradient-gold tabular-nums">
-              {formatNgn(effectivePriceKobo)}
+              {formatNgn(effectivePricing?.priceKobo ?? version.priceKobo)}
             </span>
             <span className="text-xs text-[#AAB6C7]">
               / {version.durationDays} days · One-time Paystack NGN payment

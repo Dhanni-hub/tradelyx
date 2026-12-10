@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
 import { sendTelegramChatMessage } from "@/lib/telegram/member-updates";
+import { recordSiteMetric } from "@/lib/analytics/site-metrics";
 
 interface TelegramUpdate {
   message?: {
@@ -55,7 +56,10 @@ export async function POST(request: Request) {
         where: { id: account.id, telegramLinkHash: hash, telegramLinkExpiresAt: { gt: new Date() } },
         data: { telegramChatId: String(chatId), telegramLinkedAt: new Date(), telegramLinkHash: null, telegramLinkExpiresAt: null },
       });
-      if (linked.count === 1) await sendTelegramChatMessage(String(chatId), "TRADElyx Telegram updates are now active. Send /stop at any time to disconnect.");
+      if (linked.count === 1) {
+        await recordSiteMetric("telegram_connection");
+        await sendTelegramChatMessage(String(chatId), "TRADElyx Telegram updates are now active. Send /stop at any time to disconnect.");
+      }
     } catch (error) {
       if ((error as { code?: string })?.code !== "P2002") {
         console.error("Telegram account linking failed:", error instanceof Error ? error.message : "Unknown error");

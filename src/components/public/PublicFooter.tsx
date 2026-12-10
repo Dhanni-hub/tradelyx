@@ -27,6 +27,11 @@ export function PublicFooter({ isAuthenticated = false }: { isAuthenticated?: bo
             </h3>
             <ul className="space-y-2.5 text-sm text-[#AAB6C7]">
               <li>
+                <Link href="/trading-signals" className="hover:text-[#F4F6FA] transition-colors">
+                  Trading Signals
+                </Link>
+              </li>
+              <li>
                 <Link href="/markets" className="hover:text-[#F4F6FA] transition-colors">
                   Supported Markets
                 </Link>
@@ -39,6 +44,11 @@ export function PublicFooter({ isAuthenticated = false }: { isAuthenticated?: bo
               <li>
                 <Link href="/pricing" className="hover:text-[#F4F6FA] transition-colors">
                   Free &amp; Pro Pricing
+                </Link>
+              </li>
+              <li>
+                <Link href="/performance" className="hover:text-[#F4F6FA] transition-colors">
+                  Performance &amp; Results
                 </Link>
               </li>
               <li>
