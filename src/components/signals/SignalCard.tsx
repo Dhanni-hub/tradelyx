@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AccessBadge, DirectionBadge, MarketBadge, SignalStatusBadge } from "@/components/ui/Badges";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { CopySignalButton } from "@/components/signals/CopySignalButton";
+import { SignalChartExpansion } from "@/components/signals/SignalChartExpansion";
 import { formatRelativeUpdate, formatSignalPrice } from "@/lib/signals/format-price";
 import { formatRegionalDate } from "@/lib/regions";
 import type { AccessTier, Direction, EntryType, Market, SignalOutcome, SignalStatus, SignalTarget } from "@/types";
@@ -187,6 +188,13 @@ export function SignalCard({ signal }: { signal: SignalCardItem }) {
             <span aria-hidden="true" className="text-lg leading-none text-white/70">›</span>
           </div>
         </div>
+
+        <SignalChartExpansion
+          signalId={signal.id}
+          instrument={signal.instrument}
+          market={signal.market}
+          timeframe={signal.timeframe}
+        />
       </div>
     </article>
   );

@@ -67,6 +67,21 @@ export default async function SignalDetailPage({
     notFound();
   }
 
+  const shareResult = signal.resultR === null
+    ? null
+    : `Result: ${Number(signal.resultR) > 0 ? "+" : ""}${Number(signal.resultR).toFixed(1)}R`;
+  const shareStatus = signal.status
+    ? signal.status.replaceAll("_", " ").toLowerCase()
+    : "active";
+  const shareText = [
+    `TRADElyx ${signal.market} setup`,
+    `${signal.instrument} · ${signal.direction} · ${signal.timeframe}`,
+    `Status: ${shareStatus}`,
+    shareResult,
+    "Open the signal page to review its details and market chart.",
+  ].filter(Boolean).join("\n");
+  const shareUrl = canonicalUrl(`/signals/${signal.id}`);
+
   // Pro-locked view — strictly zero protected payload rendered
   if (signal.isLocked) {
     return (
@@ -96,12 +111,15 @@ export default async function SignalDetailPage({
             setup chart, and analyst notes.
           </p>
           <p className="text-xs text-[#AAB6C7]">Unlock Pro to see exact entry, stop loss, and targets.</p>
-          <Link
-            href={user ? "/subscription" : "/pricing"}
-            className="glass-btn glass-btn-gold px-7 py-3 rounded-2xl text-sm inline-flex"
-          >
-            Upgrade to Pro
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href={user ? "/subscription" : "/pricing"}
+              className="glass-btn glass-btn-gold px-7 py-3 rounded-2xl text-sm inline-flex"
+            >
+              Upgrade to Pro
+            </Link>
+            <ShareSignalButton title={`${signal.instrument} ${signal.direction} signal`} text={shareText} url={shareUrl} />
+          </div>
         </GlassCard>
 
         <LiveMarketCandles
@@ -132,7 +150,6 @@ export default async function SignalDetailPage({
 
   const svgForExport = signal.latestChartSvg ?? generateSignalChartSvg(chartInput);
   const price = (value: string | number) => formatSignalPrice(value, signal.market, signal.instrument, signal.pipDecimal);
-  const isClosed = signal.status !== "ACTIVE";
   const resultLabel = signal.resultR === null ? null
     : signal.outcome === "STOP_LOSS" ? "SL hit -1R"
       : signal.outcome === "BREAKEVEN" ? "Breakeven 0R"
@@ -157,7 +174,7 @@ export default async function SignalDetailPage({
           ← Back to Signals
         </Link>
         <div className="flex items-center gap-2">
-          {isClosed && <ShareSignalButton title={`${signal.instrument} ${signal.direction} closed result`} />}
+          <ShareSignalButton title={`${signal.instrument} ${signal.direction} signal`} text={shareText} url={shareUrl} />
       <CopySignalButton text={`TRADElyx signal: ${signal.instrument} (${signal.market})\nDirection: ${signal.direction}\nEntry: ${price(signal.entryPrice)}${signal.entryPriceHigh ? ` - ${price(signal.entryPriceHigh)}` : ""}${signal.actualEntryPrice ? `\nActual fill: ${price(signal.actualEntryPrice)}` : ""}\nStop Loss: ${price(signal.stopLoss)}\n${signal.targets.map((target) => `TP${target.level}: ${price(target.price)}`).join("\n")}\nTimeframe: ${signal.timeframe}`} />
           <ExportChartButton svgData={svgForExport} filename={`tradelyx-${signal.instrument}-${signal.timeframe}`} />
         </div>

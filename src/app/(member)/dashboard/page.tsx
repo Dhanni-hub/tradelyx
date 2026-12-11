@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/States";
 import { SignalCard } from "@/components/signals/SignalCard";
 import { NavIcon, type NavIconName } from "@/components/ui/NavIcon";
 import { EducationalRiskNote } from "@/components/ui/EducationalRiskNote";
+import { MemberWalkthrough } from "@/components/dashboard/MemberWalkthrough";
 
 const marketLinks = [
   ["All", "/signals", "layers"],
@@ -57,6 +58,7 @@ export default async function DashboardPage() {
       </section>
 
       <EducationalRiskNote />
+      <MemberWalkthrough />
 
       <section aria-labelledby="market-filter-title" className="space-y-2">
         <h2 id="market-filter-title" className="text-xs font-bold uppercase tracking-[0.16em] text-[#929BA7]">Explore markets</h2>

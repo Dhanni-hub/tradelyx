@@ -42,7 +42,7 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#F4F6FA]">Signals</h1>
         <p className="text-sm text-[#AAB6C7] mt-1">
-          Curated Forex, Cryptocurrency, and Stock setups.
+          Curated Forex, Cryptocurrency, and Stock setups. Tap “Show live chart” on any signal to expand its TradingView candles, or open full details.
         </p>
       </div>
       <EducationalRiskNote />
