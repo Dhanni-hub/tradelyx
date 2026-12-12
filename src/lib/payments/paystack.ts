@@ -13,6 +13,11 @@ function getSecretKey(): string {
   return key;
 }
 
+/** Paystack test keys are server-side and use the documented sk_test_ prefix. */
+export function isPaystackTestMode(): boolean {
+  return process.env.PAYSTACK_SECRET_KEY?.trim().startsWith("sk_test_") ?? false;
+}
+
 /** Initialize a Paystack transaction. Amount must be in kobo. */
 export async function paystackInitialize(params: {
   email: string;

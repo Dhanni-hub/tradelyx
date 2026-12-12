@@ -14,7 +14,7 @@ export default async function PublicLayout({
   return (
     <div className="atmo-bg min-h-dvh flex flex-col">
       <div className="atmo-content flex-1 flex flex-col">
-        <PublicAnalyticsTracker />
+        <PublicAnalyticsTracker isAuthenticated={isAuthenticated} />
         <PublicHeader isAuthenticated={isAuthenticated} />
         <main className="flex-1">{children}</main>
         <PublicFooter isAuthenticated={isAuthenticated} />

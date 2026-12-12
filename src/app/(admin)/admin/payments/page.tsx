@@ -32,6 +32,7 @@ export default async function AdminPaymentsPage() {
               <th className="px-4 py-3">Reference</th>
               <th className="px-4 py-3">Member</th>
               <th className="px-4 py-3">Amount</th>
+              <th className="px-4 py-3">Mode</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Date</th>
             </tr>
@@ -39,7 +40,7 @@ export default async function AdminPaymentsPage() {
           <tbody>
             {payments.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-[#AAB6C7]">
+                <td colSpan={6} className="px-4 py-8 text-center text-[#AAB6C7]">
                   No payments recorded yet.
                 </td>
               </tr>
@@ -54,6 +55,9 @@ export default async function AdminPaymentsPage() {
                   </td>
                   <td className="px-4 py-3 font-semibold tabular-nums text-[#F4F6FA]">
                     {formatNgn(p.amountKobo)}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-[#AAB6C7]">
+                    {p.isTest === true ? "Test" : p.isTest === false ? "Live" : "Unclassified"}
                   </td>
                   <td className="px-4 py-3 text-xs text-[#F4F6FA]">{p.status}</td>
                   <td className="px-4 py-3 text-xs text-[#AAB6C7]">

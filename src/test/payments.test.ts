@@ -6,6 +6,7 @@ import {
   ngnToKobo,
   koboToNgn,
   formatNgn,
+  isPaystackTestMode,
 } from "@/lib/payments/paystack";
 import { validatePaystackVerification } from "@/lib/payments/fulfillment";
 
@@ -66,6 +67,30 @@ describe("kobo arithmetic", () => {
   it("formats NGN correctly", () => {
     const result = formatNgn(500000);
     expect(result).toContain("5,000");
+  });
+});
+
+describe("Paystack transaction mode detection", () => {
+  it("marks server-created transactions as test mode for a Paystack test secret", () => {
+    const original = process.env.PAYSTACK_SECRET_KEY;
+    process.env.PAYSTACK_SECRET_KEY = "sk_test_example";
+    try {
+      expect(isPaystackTestMode()).toBe(true);
+    } finally {
+      if (original === undefined) delete process.env.PAYSTACK_SECRET_KEY;
+      else process.env.PAYSTACK_SECRET_KEY = original;
+    }
+  });
+
+  it("does not treat a live Paystack secret as test mode", () => {
+    const original = process.env.PAYSTACK_SECRET_KEY;
+    process.env.PAYSTACK_SECRET_KEY = "sk_live_example";
+    try {
+      expect(isPaystackTestMode()).toBe(false);
+    } finally {
+      if (original === undefined) delete process.env.PAYSTACK_SECRET_KEY;
+      else process.env.PAYSTACK_SECRET_KEY = original;
+    }
   });
 });
 

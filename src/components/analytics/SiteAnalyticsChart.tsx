@@ -1,7 +1,7 @@
 type SiteMetricPoint = {
   day: string;
   label: string;
-  pageViews: number;
+  newBrowsers: number;
   telegramClicks: number;
   telegramConnections: number;
 };
@@ -61,9 +61,9 @@ function MetricLine({
 }
 
 export function SiteAnalyticsChart({ points }: { points: SiteMetricPoint[] }) {
-  const visitMax = scaleMax(Math.max(...points.map((point) => point.pageViews), 0));
+  const visitMax = scaleMax(Math.max(...points.map((point) => point.newBrowsers), 0));
   const actionMax = scaleMax(Math.max(...points.flatMap((point) => [point.telegramClicks, point.telegramConnections]), 0));
-  const visitValues = points.map((point) => point.pageViews);
+  const visitValues = points.map((point) => point.newBrowsers);
   const clickValues = points.map((point) => point.telegramClicks);
   const connectionValues = points.map((point) => point.telegramConnections);
   const xLabelIndexes = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])];
@@ -71,12 +71,12 @@ export function SiteAnalyticsChart({ points }: { points: SiteMetricPoint[] }) {
   return (
     <div className="min-w-0">
       <div className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#AAB6C7]">
-        <span className="inline-flex items-center gap-2"><i className="size-2.5 rounded-full bg-[#5BB8FF]" /> Public page views · left scale</span>
+        <span className="inline-flex items-center gap-2"><i className="size-2.5 rounded-full bg-[#5BB8FF]" /> New browser profiles · left scale</span>
         <span className="inline-flex items-center gap-2"><i className="size-2.5 rounded-full bg-[#D6B46A]" /> Telegram link clicks · right scale</span>
         <span className="inline-flex items-center gap-2"><i className="size-2.5 rounded-full bg-[#53C78C]" /> Telegram connections · right scale</span>
       </div>
       <div className="overflow-x-auto">
-        <svg className="h-[280px] min-w-[620px] w-full" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Daily public page views, Telegram link clicks, and completed Telegram connections over the last 30 days. Page views use the left scale; Telegram events use the right scale.">
+        <svg className="h-[280px] min-w-[620px] w-full" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Daily new browser profiles, Telegram link clicks, and completed Telegram connections over the last 30 days. New browser profiles use the left scale; Telegram events use the right scale.">
           {[0, 0.5, 1].map((fraction) => {
             const y = TOP + PLOT_HEIGHT * fraction;
             return (
@@ -87,7 +87,7 @@ export function SiteAnalyticsChart({ points }: { points: SiteMetricPoint[] }) {
               </g>
             );
           })}
-          <MetricLine values={visitValues} max={visitMax} color="#5BB8FF" points={points} label="page views" />
+          <MetricLine values={visitValues} max={visitMax} color="#5BB8FF" points={points} label="new browser profiles" />
           <MetricLine values={clickValues} max={actionMax} color="#D6B46A" points={points} label="Telegram link clicks" secondary />
           <MetricLine values={connectionValues} max={actionMax} color="#53C78C" points={points} label="Telegram connections" secondary />
           {xLabelIndexes.map((index) => (
@@ -95,7 +95,7 @@ export function SiteAnalyticsChart({ points }: { points: SiteMetricPoint[] }) {
           ))}
         </svg>
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-[#858E9A]">Page views are aggregate events, not deduplicated people. Each axis uses its own scale. No visitor IDs or page paths are stored.</p>
+      <p className="mt-2 text-xs leading-relaxed text-[#858E9A]">Each browser profile is counted once, on its first anonymous visit. This is a privacy-friendly browser estimate, not a hardware-level device count. Each axis uses its own scale.</p>
     </div>
   );
 }

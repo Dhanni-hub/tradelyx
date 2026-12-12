@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { hasProAccess } from "@/lib/auth/entitlement";
 import { prisma } from "@/lib/db/client";
 import { MemberShell } from "@/components/dashboard/MemberShell";
+import { BrowserIdentityTracker } from "@/components/analytics/PublicAnalyticsTracker";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
@@ -21,8 +22,11 @@ export default async function MemberLayout({
   ]);
 
   return (
-    <MemberShell user={user} isPro={isPro} unreadNotifications={unreadCount}>
-      {children}
-    </MemberShell>
+    <>
+      <BrowserIdentityTracker knownUser />
+      <MemberShell user={user} isPro={isPro} unreadNotifications={unreadCount}>
+        {children}
+      </MemberShell>
+    </>
   );
 }

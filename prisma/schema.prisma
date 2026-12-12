@@ -112,6 +112,7 @@ model User {
   avatarUrl         String?
   role              Role      @default(MEMBER)
   isActive          Boolean   @default(true)
+  isTestAccount     Boolean   @default(false)
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   lastLoginAt       DateTime?
@@ -411,6 +412,7 @@ model Payment {
   amountKobo        Int           // snapshot of amount at initialization
   currency          String        @default("NGN")
   status            PaymentStatus @default(PENDING)
+  isTest            Boolean?
   paystackData      Json?         // raw verified response snapshot
   webhookProcessed  Boolean       @default(false) // idempotency flag
   webhookProcessedAt DateTime?
@@ -497,7 +499,15 @@ model SiteDailyMetric {
   id                  String   @id @default(cuid())
   day                 DateTime @unique @db.Date
   publicPageViews     Int      @default(0)
+  uniqueVisitors      Int      @default(0)
   telegramLinkClicks  Int      @default(0)
   telegramConnections Int      @default(0)
   updatedAt           DateTime @updatedAt
+}
+
+model SiteVisitor {
+  visitorHash String   @id @db.Char(64)
+  knownUser   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

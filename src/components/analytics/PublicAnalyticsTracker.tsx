@@ -1,19 +1,26 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import { trackPublicSiteMetric } from "@/lib/analytics/client";
 
-export function PublicAnalyticsTracker() {
-  const pathname = usePathname();
-  const lastPath = useRef<string | null>(null);
-
+export function BrowserIdentityTracker({ knownUser }: { knownUser: boolean }) {
   useEffect(() => {
-    if (lastPath.current === pathname) return;
-    lastPath.current = pathname;
-    trackPublicSiteMetric("page_view");
-  }, [pathname]);
+    trackPublicSiteMetric(knownUser ? "known_user" : "new_browser");
+  }, [knownUser]);
 
+  return null;
+}
+
+export function PublicAnalyticsTracker({ isAuthenticated }: { isAuthenticated: boolean }) {
+  return (
+    <>
+      <BrowserIdentityTracker knownUser={isAuthenticated} />
+      <TelegramClickTracker />
+    </>
+  );
+}
+
+function TelegramClickTracker() {
   useEffect(() => {
     function trackTelegramLink(event: MouseEvent) {
       if (!(event.target instanceof Element)) return;

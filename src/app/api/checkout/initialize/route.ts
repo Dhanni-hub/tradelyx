@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/lib/db/client";
 import { getApiUser } from "@/lib/auth/session";
-import { paystackInitialize } from "@/lib/payments/paystack";
+import { isPaystackTestMode, paystackInitialize } from "@/lib/payments/paystack";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { audit } from "@/lib/audit/log";
 import { BILLING_CURRENCY } from "@/lib/regions";
@@ -49,6 +49,7 @@ export async function POST(request: Request) {
       amountKobo,
       currency: BILLING_CURRENCY,
       status: "PENDING",
+      isTest: isPaystackTestMode(),
       paystackData: {
         planId: plan.id,
         planVersionId: version.id,

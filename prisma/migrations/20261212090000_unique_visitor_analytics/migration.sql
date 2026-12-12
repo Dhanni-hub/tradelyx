@@ -1,0 +1,10 @@
+ALTER TABLE "SiteDailyMetric"
+ADD COLUMN "uniqueVisitors" INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE "SiteVisitor" (
+    "visitorHash" CHAR(64) NOT NULL,
+    "knownUser" BOOLEAN NOT NULL DEFAULT false,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "SiteVisitor_pkey" PRIMARY KEY ("visitorHash")
+);

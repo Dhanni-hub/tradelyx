@@ -1,4 +1,4 @@
-export type PublicSiteMetricEvent = "page_view" | "telegram_click";
+export type PublicSiteMetricEvent = "new_browser" | "known_user" | "telegram_click";
 
 export function trackPublicSiteMetric(event: PublicSiteMetricEvent) {
   try {
@@ -6,7 +6,7 @@ export function trackPublicSiteMetric(event: PublicSiteMetricEvent) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ event }),
-      credentials: "omit",
+      credentials: "same-origin",
       keepalive: true,
     }).catch(() => undefined);
   } catch {
