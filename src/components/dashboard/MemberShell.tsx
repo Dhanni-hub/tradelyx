@@ -38,6 +38,28 @@ export function MemberShell({
 }: MemberShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [lastPathname, setLastPathname] = React.useState(pathname);
+  const [lastUnreadCount, setLastUnreadCount] =
+    React.useState(unreadNotifications);
+  const [dismissedUnreadNotifications, setDismissedUnreadNotifications] =
+    React.useState(pathname === "/notifications");
+
+  if (pathname !== lastPathname) {
+    setLastPathname(pathname);
+    if (pathname === "/notifications") setDismissedUnreadNotifications(true);
+  }
+  if (unreadNotifications !== lastUnreadCount) {
+    setLastUnreadCount(unreadNotifications);
+    if (pathname !== "/notifications") {
+      setDismissedUnreadNotifications(false);
+    }
+  }
+
+  const isNotificationsPage = pathname === "/notifications";
+  const hasUnreadNotifications =
+    unreadNotifications > 0 &&
+    !isNotificationsPage &&
+    !dismissedUnreadNotifications;
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -75,10 +97,17 @@ export function MemberShell({
                     }`}
                   >
                     <span className="flex items-center gap-3">
-                      <NavIcon name={item.icon as NavIconName} className="size-[17px] opacity-75" />
+                      <NavIcon
+                        name={item.icon as NavIconName}
+                        className={`size-[17px] opacity-75 ${
+                          item.href === "/notifications" && hasUnreadNotifications
+                            ? "notification-bell-attention"
+                            : ""
+                        }`}
+                      />
                       {item.label}
                     </span>
-                    {item.href === "/notifications" && unreadNotifications > 0 && (
+                    {item.href === "/notifications" && hasUnreadNotifications && (
                       <span className="rounded-full bg-[#4A9EFF] px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
                         {unreadNotifications}
                       </span>
@@ -125,10 +154,19 @@ export function MemberShell({
             <Link
               href="/notifications"
               className="relative p-1.5 text-[#AAB6C7] hover:text-[#F4F6FA]"
-              aria-label="Notifications"
+              aria-label={
+                hasUnreadNotifications
+                  ? `Notifications, ${unreadNotifications} unread`
+                  : "Notifications"
+              }
             >
-              <NavIcon name="notifications" className="size-[19px]" />
-              {unreadNotifications > 0 && (
+              <NavIcon
+                name="notifications"
+                className={`size-[19px] ${
+                  hasUnreadNotifications ? "notification-bell-attention" : ""
+                }`}
+              />
+              {hasUnreadNotifications && (
                 <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#4A9EFF]" />
               )}
             </Link>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { NavIcon } from "@/components/ui/NavIcon";
 
 // Bump the version when the guide's content or first-run experience changes.
@@ -173,9 +174,9 @@ export function MemberWalkthrough({ forceOpen = false }: { forceOpen?: boolean }
         How to use TRADElyx
       </button>
 
-      {open && (
+      {open && typeof document !== "undefined" && createPortal(
         <div
-          className="guide-overlay-enter fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/80 p-3 backdrop-blur-sm sm:p-6"
+          className="guide-overlay-enter fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/80 p-3 backdrop-blur-sm sm:p-6"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeGuide();
           }}
@@ -187,7 +188,7 @@ export function MemberWalkthrough({ forceOpen = false }: { forceOpen?: boolean }
             aria-labelledby="member-guide-title"
             aria-describedby="member-guide-description"
             tabIndex={-1}
-            className="w-full max-w-xl overflow-hidden rounded-[1.6rem] border border-white/12 bg-[#101216] shadow-[0_24px_90px_rgba(0,0,0,0.72)] outline-none"
+            className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-xl overflow-y-auto rounded-[1.6rem] border border-white/12 bg-[#101216] shadow-[0_24px_90px_rgba(0,0,0,0.72)] outline-none sm:max-h-[calc(100dvh-3rem)]"
           >
             <div className="flex items-start justify-between gap-4 border-b border-white/10 px-5 pb-4 pt-5 sm:px-7 sm:pt-6">
               <div className="min-w-0">
@@ -261,7 +262,8 @@ export function MemberWalkthrough({ forceOpen = false }: { forceOpen?: boolean }
               </div>
             </div>
           </section>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
