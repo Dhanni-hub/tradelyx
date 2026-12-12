@@ -6,6 +6,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { EmptyState } from "@/components/ui/States";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { formatRegionalDate } from "@/lib/regions";
+import { StarterGuideLink } from "@/components/dashboard/StarterGuideLink";
 
 export default async function NotificationsPage() {
   const user = await requireAuth();
@@ -36,6 +37,8 @@ export default async function NotificationsPage() {
           Signal alerts, revisions, and platform announcements.
         </p>
       </div>
+
+      <div className="flex justify-end"><StarterGuideLink /></div>
 
       {deliveries.length === 0 ? (
         <GlassCard level={1}>

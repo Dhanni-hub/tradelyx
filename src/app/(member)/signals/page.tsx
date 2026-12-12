@@ -6,6 +6,7 @@ import { SignalCard } from "@/components/signals/SignalCard";
 import { EmptyState } from "@/components/ui/States";
 import { NavIcon } from "@/components/ui/NavIcon";
 import { EducationalRiskNote } from "@/components/ui/EducationalRiskNote";
+import { StarterGuideLink } from "@/components/dashboard/StarterGuideLink";
 
 interface SignalsPageProps {
   searchParams: Promise<{ market?: string; status?: string }>;
@@ -46,6 +47,7 @@ export default async function SignalsPage({ searchParams }: SignalsPageProps) {
         </p>
       </div>
       <EducationalRiskNote />
+      <div className="flex justify-end"><StarterGuideLink /></div>
 
       {/* Filters */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

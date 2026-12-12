@@ -9,6 +9,7 @@ import { AccessBadge } from "@/components/ui/Badges";
 import { UpgradeProButton } from "@/components/dashboard/UpgradeProButton";
 import { getEffectivePlanPrice } from "@/lib/plans/price";
 import { PlanPriceDisplay } from "@/components/plans/PlanPriceDisplay";
+import { StarterGuideLink } from "@/components/dashboard/StarterGuideLink";
 
 export default async function SubscriptionPage() {
   const user = await requireAuth();
@@ -46,6 +47,8 @@ export default async function SubscriptionPage() {
           Manage your membership tier and view NGN payment receipts.
         </p>
       </div>
+
+      <div className="flex justify-end"><StarterGuideLink /></div>
 
       {/* Current Status */}
       <GlassCard level={2} className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

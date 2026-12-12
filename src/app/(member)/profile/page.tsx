@@ -10,6 +10,7 @@ import { prisma } from "@/lib/db/client";
 import { InviteFriendsCard } from "@/components/dashboard/InviteFriendsCard";
 import { TelegramNotificationsCard } from "@/components/dashboard/TelegramNotificationsCard";
 import { InstallPwaCard } from "@/components/pwa/InstallPwaCard";
+import { StarterGuideLink } from "@/components/dashboard/StarterGuideLink";
 
 export default async function ProfilePage() {
   const user = await requireAuth();
@@ -27,6 +28,8 @@ export default async function ProfilePage() {
           Your Tradelyx account overview.
         </p>
       </div>
+
+      <div className="flex justify-end"><StarterGuideLink /></div>
 
       <GlassCard level={2} className="space-y-5 p-4 sm:p-6">
         <div className="flex min-w-0 items-start justify-between gap-3">

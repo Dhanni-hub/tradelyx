@@ -2,6 +2,7 @@ import React from "react";
 import { requireAuth } from "@/lib/auth/session";
 import { SettingsForm } from "@/components/dashboard/SettingsForm";
 import { DeleteAccountSection } from "@/components/dashboard/DeleteAccountSection";
+import { StarterGuideLink } from "@/components/dashboard/StarterGuideLink";
 
 export default async function SettingsPage() {
   const user = await requireAuth();
@@ -16,6 +17,8 @@ export default async function SettingsPage() {
           Update your display name or change your password.
         </p>
       </div>
+
+      <div className="flex justify-end"><StarterGuideLink /></div>
 
       <SettingsForm initialName={user.name ?? ""} email={user.email} />
       <DeleteAccountSection />

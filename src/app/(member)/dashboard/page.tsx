@@ -15,8 +15,13 @@ const marketLinks = [
   ["Stocks", "/signals?market=STOCKS", "chart"],
 ] as const;
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ guide?: string }>;
+}) {
   const user = await requireAuth();
+  const params = await searchParams;
   const [isPro, recentSignals] = await Promise.all([
     hasProAccess(user.id),
     getSignalsForUser({ userId: user.id, status: "ACTIVE", limit: 3 }),
@@ -58,7 +63,7 @@ export default async function DashboardPage() {
       </section>
 
       <EducationalRiskNote />
-      <MemberWalkthrough />
+      <MemberWalkthrough forceOpen={params.guide === "1"} />
 
       <section aria-labelledby="market-filter-title" className="space-y-2">
         <h2 id="market-filter-title" className="text-xs font-bold uppercase tracking-[0.16em] text-[#929BA7]">Explore markets</h2>
@@ -77,7 +82,7 @@ export default async function DashboardPage() {
           <div>
             <p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-[#929BA7]">From the analysts</p>
             <h2 id="latest-signals-title" className="text-xl font-bold text-[#F4F6FA] sm:text-2xl">Latest setups</h2>
-            <p className="mt-1 text-sm text-[#AAB6C7]">Three newest active signals, with levels at a glance.</p>
+            <p className="mt-1 text-sm text-[#AAB6C7]">Three newest active setups. Tap one for full details, or use Show live chart to expand its candles.</p>
           </div>
           <Link href="/signals" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 px-3 py-2 text-xs font-semibold text-[#E2E4E6] transition-colors hover:border-white/20 hover:bg-white/[0.05]">
             All signals <span aria-hidden="true">→</span>
