@@ -9,7 +9,7 @@ export async function sendTelegramChatMessage(chatId: string, message: string) {
     const response = await fetch(`${API}/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text: message.slice(0, 3900), disable_web_page_preview: false }),
+      body: JSON.stringify({ chat_id: chatId, text: message.slice(0, 3900) }),
       signal: AbortSignal.timeout(5000),
     });
     const result = await response.json().catch(() => null) as { ok?: boolean; description?: string } | null;

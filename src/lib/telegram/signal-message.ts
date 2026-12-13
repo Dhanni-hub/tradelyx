@@ -67,6 +67,5 @@ export function formatTelegramSignalMessage(input: TelegramSignalMessageInput): 
     ...(input.audience === "PRO" ? (input.riskRewardByTarget ?? []).map((line) => `📐 ${line}`) : []),
     note ? `📝 Update: ${note}` : "",
     `🔗 ${input.url}`,
-    "⚠️ Educational analysis, not financial advice.",
   ].filter(Boolean).join("\n");
 }

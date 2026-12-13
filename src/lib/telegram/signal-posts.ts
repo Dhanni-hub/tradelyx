@@ -48,7 +48,6 @@ export function formatTelegramChannelSignalMessage(signal: ChannelSignal, event:
       "This published setup was cancelled.",
       ...(signal.cancelReason ? [`Reason: ${signal.cancelReason.replace(/[\r\n]+/g, " ").trim()}`] : []),
       `🔗 ${signalUrl}`,
-      "⚠️ Educational analysis, not financial advice.",
     ].join("\n");
   }
 
@@ -59,7 +58,6 @@ export function formatTelegramChannelSignalMessage(signal: ChannelSignal, event:
       headline,
       `${resultEmoji} ${formatResult(signal.outcome, signal.resultR === null ? null : Number(signal.resultR))}`,
       `🔗 ${signalUrl}`,
-      "⚠️ Educational analysis, not financial advice.",
     ].join("\n");
   }
 
@@ -69,7 +67,6 @@ export function formatTelegramChannelSignalMessage(signal: ChannelSignal, event:
       headline,
       "🔒 Full levels for Pro members",
       `🔗 ${signalUrl}`,
-      "⚠️ Educational analysis, not financial advice.",
     ].join("\n");
   }
 
@@ -85,7 +82,6 @@ export function formatTelegramChannelSignalMessage(signal: ChannelSignal, event:
     ...signal.targets.map((target) => `🎯 TP${target.level}: ${price(target.price)}`),
     ...(reason ? [`💡 Reason: ${reason}`] : []),
     `🔗 ${signalUrl}`,
-    "⚠️ Educational analysis, not financial advice.",
   ].join("\n");
 }
 
@@ -133,7 +129,11 @@ export async function postSignalToTelegram(signalId: string, event: TelegramPost
     const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: false }),
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        link_preview_options: { is_disabled: false },
+      }),
       signal: AbortSignal.timeout(8000),
     });
     const result = await response.json().catch(() => null) as {
