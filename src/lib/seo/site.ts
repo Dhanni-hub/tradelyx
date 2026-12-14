@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const SITE_ORIGIN = "https://tradelyx.com.ng";
+export const SITE_ORIGIN = "https://www.tradelyx.com.ng";
 export const SITE_NAME = "TRADElyx";
 export const SITE_DESCRIPTION = "Structured Forex, cryptocurrency and stock market analysis with defined levels and transparent signal history.";
 export const SOCIAL_IMAGE = `${SITE_ORIGIN}/opengraph-image`;
