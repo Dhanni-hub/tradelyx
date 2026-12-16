@@ -3,6 +3,7 @@ import { requireAuth } from "@/lib/auth/session";
 import { SettingsForm } from "@/components/dashboard/SettingsForm";
 import { DeleteAccountSection } from "@/components/dashboard/DeleteAccountSection";
 import { StarterGuideLink } from "@/components/dashboard/StarterGuideLink";
+import { WebPushSettings } from "@/components/dashboard/WebPushSettings";
 
 export default async function SettingsPage() {
   const user = await requireAuth();
@@ -21,6 +22,7 @@ export default async function SettingsPage() {
       <div className="flex justify-end"><StarterGuideLink /></div>
 
       <SettingsForm initialName={user.name ?? ""} email={user.email} />
+      <WebPushSettings />
       <DeleteAccountSection />
     </div>
   );

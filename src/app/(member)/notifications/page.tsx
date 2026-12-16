@@ -66,6 +66,15 @@ export default async function NotificationsPage() {
                 </span>
               </div>
               <p className="text-sm text-[#AAB6C7]">{d.notification.body}</p>
+              {d.notification.category === "MARKET_NEWS" && d.notification.sourceUrl && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#AAB6C7]">
+                  <a href={d.notification.sourceUrl} target="_blank" rel="noreferrer noopener" className="font-semibold text-[#D6B46A] hover:underline">
+                    Source: {d.notification.sourceName ?? "External publication"} ↗
+                  </a>
+                  {d.notification.sourcePublishedAt && <span>Published {formatRegionalDate(d.notification.sourcePublishedAt, { month: "short", day: "numeric", year: "numeric" })}</span>}
+                  {d.notification.isVerified && <span className="rounded-full border border-[#56C38B]/25 px-2 py-1 text-[#8DE0B2]">Source checked by Tradelyx</span>}
+                </div>
+              )}
               {d.notification.signalId && (
                 <Link
                   href={`/signals/${d.notification.signalId}`}

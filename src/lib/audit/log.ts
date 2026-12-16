@@ -43,7 +43,8 @@ export type AuditAction =
   | "PERMISSION_GRANTED"
   | "PERMISSION_REVOKED"
   | "SETTING_CHANGED"
-  | "NOTIFICATION_SENT";
+  | "NOTIFICATION_SENT"
+  | "PUSH_DELIVERY_RETRY";
 
 export interface AuditParams {
   actorId?: string;

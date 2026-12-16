@@ -1,13 +1,31 @@
-import type { ChartInput } from "@/types";
+import type { ChartInput, Market } from "@/types";
 
-const CANDLE_SHAPE = [
+const CANDLE_SHAPES: Record<Market, readonly (readonly [number, number, number, number])[]> = {
+  FOREX: [
   [-0.34, -0.22, -0.48, -0.12], [-0.22, -0.31, -0.38, -0.16],
   [-0.31, -0.08, -0.4, -0.02], [-0.08, 0.02, -0.18, 0.12],
   [0.02, 0.18, -0.04, 0.26], [0.18, 0.1, 0.02, 0.3],
   [0.1, 0.32, 0.04, 0.42], [0.32, 0.24, 0.16, 0.38],
   [0.24, 0.46, 0.18, 0.54], [0.46, 0.4, 0.31, 0.58],
   [0.4, 0.62, 0.32, 0.71], [0.62, 0.55, 0.48, 0.76],
-] as const;
+  ],
+  CRYPTO: [
+    [-0.42, -0.15, -0.58, -0.04], [-0.15, 0.08, -0.24, 0.25],
+    [0.08, -0.25, -0.4, 0.18], [-0.25, -0.38, -0.52, -0.1],
+    [-0.38, 0.02, -0.56, 0.2], [0.02, 0.32, -0.08, 0.45],
+    [0.32, 0.05, -0.13, 0.43], [0.05, 0.28, -0.02, 0.52],
+    [0.28, 0.48, 0.18, 0.66], [0.48, 0.13, 0.01, 0.61],
+    [0.13, 0.4, 0.04, 0.58], [0.4, 0.58, 0.26, 0.76],
+  ],
+  STOCKS: [
+    [-0.2, -0.18, -0.33, -0.07], [-0.18, -0.03, -0.26, 0.05],
+    [-0.03, 0.02, -0.11, 0.12], [0.02, -0.08, -0.16, 0.1],
+    [-0.08, 0.1, -0.15, 0.22], [0.1, 0.12, 0.01, 0.21],
+    [0.12, 0.19, 0.04, 0.29], [0.19, 0.14, 0.09, 0.26],
+    [0.14, 0.28, 0.06, 0.37], [0.28, 0.24, 0.19, 0.38],
+    [0.24, 0.35, 0.15, 0.45], [0.35, 0.41, 0.27, 0.52],
+  ],
+};
 
 export function CandlestickSetupPreview({ input, compact = false }: { input: ChartInput; compact?: boolean }) {
   const levels = [input.stopLoss, input.entryPrice, ...input.targets.map((target) => target.price)];
@@ -20,6 +38,7 @@ export function CandlestickSetupPreview({ input, compact = false }: { input: Cha
   const y = (price: number) => plotBottom - ((price - (low - span * 0.2)) / (span * 1.4)) * (plotBottom - plotTop);
   const baseline = input.entryPrice;
   const candleSpan = span * 0.78;
+  const candleShape = CANDLE_SHAPES[input.market];
 
   return (
     <svg
@@ -53,7 +72,7 @@ export function CandlestickSetupPreview({ input, compact = false }: { input: Cha
           </g>
         );
       })}
-      {CANDLE_SHAPE.map(([openOffset, closeOffset, lowOffset, highOffset], index) => {
+      {candleShape.map(([openOffset, closeOffset, lowOffset, highOffset], index) => {
         const centerX = compact ? 6 + index * 7.7 : 48 + index * 27;
         const candleWidth = compact ? 3.8 : 12;
         const scale = input.direction === "SELL" ? -1 : 1;
@@ -65,7 +84,7 @@ export function CandlestickSetupPreview({ input, compact = false }: { input: Cha
         const bodyHeight = Math.max(2, Math.abs(y(open) - y(close)));
         const bullish = close >= open;
         const color = bullish ? "#55C68A" : "#E77979";
-        return <g key={index} opacity={compact ? 0.88 : 1}>
+        return <g key={index} className={`setup-candle ${bullish ? "setup-candle-up" : "setup-candle-down"} setup-candle-${index + 1}`} opacity={compact ? 0.88 : 1}>
           <line x1={centerX + candleWidth / 2} x2={centerX + candleWidth / 2} y1={y(wickHigh)} y2={y(wickLow)} stroke={color} strokeWidth={compact ? 1 : 1.5} />
           <rect x={centerX} y={top} width={candleWidth} height={bodyHeight} rx="1" fill={color} />
         </g>;

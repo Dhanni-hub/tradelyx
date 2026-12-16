@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/FormInputs";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { CandlestickSetupPreview } from "@/components/signals/CandlestickSetupPreview";
+import { SmartSignalPaste } from "@/components/admin/SmartSignalPaste";
+import type { ParsedSmartSignal } from "@/lib/signals/smart-paste";
 import type { AccessTier, ChartInput, Direction, EntryType, Market } from "@/types";
 
 export interface InstrumentOption {
@@ -104,6 +106,7 @@ export function SignalForm({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogSearchedQuery, setCatalogSearchedQuery] = useState("");
   const instrumentPickerRef = useRef<HTMLDivElement>(null);
+  const preserveImportedLevelsForInstrument = useRef(false);
   const [direction, setDirection] = useState<Direction>(initialDirection);
   const [accessTier, setAccessTier] = useState<AccessTier>(initial?.accessTier ?? "FREE");
   const [entryType, setEntryType] = useState<EntryType>(initial?.entryType ?? "MARKET");
@@ -223,7 +226,7 @@ export function SignalForm({
     setTp3("");
   }
 
-  function chooseInstrument(instrument: InstrumentOption) {
+  function chooseInstrument(instrument: InstrumentOption, preserveSetup = false) {
     setInstrumentId(instrument.id);
     setInstrumentSearch(instrument.symbol);
     setInstrumentPickerOpen(false);
@@ -233,7 +236,60 @@ export function SignalForm({
     setCatalogError(null);
     setCatalogSearchedQuery("");
     setError(null);
-    clearSetupLevels();
+    if (!preserveSetup && !preserveImportedLevelsForInstrument.current) clearSetupLevels();
+    preserveImportedLevelsForInstrument.current = false;
+  }
+
+  function applySmartPaste(parsed: ParsedSmartSignal) {
+    const warnings: string[] = [];
+    let selectedMarketId = marketId;
+    if (parsed.market) {
+      const matchedMarket = markets.find((market) => market.code === parsed.market);
+      if (matchedMarket) {
+        selectedMarketId = matchedMarket.id;
+        setMarketId(matchedMarket.id);
+      } else {
+        warnings.push(`The ${parsed.market} market is not available in this form.`);
+      }
+    }
+
+    if (parsed.symbol) {
+      const normalized = parsed.symbol.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const matchingInstrument = allInstruments.find((instrument) =>
+        instrument.marketId === selectedMarketId
+        && instrument.symbol.toUpperCase().replace(/[^A-Z0-9]/g, "") === normalized,
+      );
+      if (matchingInstrument) {
+        chooseInstrument(matchingInstrument, true);
+      } else {
+        setInstrumentId("");
+        setInstrumentSearch(parsed.symbol);
+        setInstrumentPickerOpen(true);
+        setCatalogResults([]);
+        preserveImportedLevelsForInstrument.current = true;
+        warnings.push(`Select ${parsed.symbol} from the instrument picker or add it before saving.`);
+      }
+    } else if (parsed.market && selectedMarketId !== marketId) {
+      setInstrumentId("");
+      setInstrumentSearch("");
+      setInstrumentPickerOpen(true);
+      warnings.push("Select an instrument for the chosen market.");
+    }
+
+    if (parsed.direction) setDirection(parsed.direction);
+    if (parsed.entryType) setEntryType(parsed.entryType);
+    else if (parsed.entryPriceHigh) setEntryType("LIMIT");
+    if (parsed.entryPrice) setEntryPrice(parsed.entryPrice);
+    if (parsed.entryPriceHigh) setEntryPriceHigh(parsed.entryPriceHigh);
+    if (parsed.stopLoss) setStopLoss(parsed.stopLoss);
+    if (parsed.targets[1]) setTp1(parsed.targets[1]);
+    if (parsed.targets[2]) setTp2(parsed.targets[2]);
+    if (parsed.targets[3]) setTp3(parsed.targets[3]);
+    if (parsed.timeframe) setTimeframe(parsed.timeframe);
+    if (parsed.analysis) setAnalysis(parsed.analysis);
+    if (parsed.reason) setReason(parsed.reason);
+    setError(null);
+    return warnings;
   }
 
   async function saveInstrument(symbol: string, name?: string) {
@@ -374,11 +430,13 @@ export function SignalForm({
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
       <GlassCard level={2} className="min-w-0 xl:col-span-7 p-4 sm:p-6">
         <form onSubmit={handleSubmit} className="space-y-5">
+          {mode === "create" && <SmartSignalPaste onApply={applySmartPaste} />}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <GlassSelect
               label="Market"
               value={marketId}
               onChange={(e) => {
+                preserveImportedLevelsForInstrument.current = false;
                 const nextM = e.target.value;
                 setMarketId(nextM);
                 const firstInst = allInstruments.find((instrument) => instrument.marketId === nextM);
@@ -420,6 +478,9 @@ export function SignalForm({
                   placeholder="Search or enter a ticker, e.g. AAPL"
                   onFocus={() => setInstrumentPickerOpen(true)}
                   onChange={(event) => {
+                    if (preserveImportedLevelsForInstrument.current && event.target.value !== instrumentSearch) {
+                      preserveImportedLevelsForInstrument.current = false;
+                    }
                     setInstrumentSearch(event.target.value);
                     setInstrumentId("");
                     setCatalogResults([]);
@@ -429,7 +490,7 @@ export function SignalForm({
                     setInstrumentPickerOpen(true);
                     setInstrumentActiveIndex(0);
                     setError(null);
-                    clearSetupLevels();
+                    if (!preserveImportedLevelsForInstrument.current) clearSetupLevels();
                   }}
                   onKeyDown={(event) => {
                     if (event.key === "Escape") {

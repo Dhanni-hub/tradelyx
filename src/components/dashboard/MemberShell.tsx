@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { AccessBadge } from "@/components/ui/Badges";
 import { NavIcon, type NavIconName } from "@/components/ui/NavIcon";
+import { GlobalMarketBackdrop } from "@/components/marketing/GlobalMarketBackdrop";
 import type { SessionUser } from "@/types";
 
 interface MemberShellProps {
@@ -69,6 +70,7 @@ export function MemberShell({
 
   return (
     <div className="atmo-bg min-h-dvh flex flex-col md:flex-row">
+      <GlobalMarketBackdrop />
       {/* Desktop Floating Glass Sidebar */}
       <aside
         aria-label="Member navigation"

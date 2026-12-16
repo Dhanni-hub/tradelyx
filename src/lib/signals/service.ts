@@ -16,6 +16,7 @@ import { getSignalTelegramAudienceWhere, type SignalAudience } from "@/lib/teleg
 import type { Prisma } from "@prisma/client";
 import { canTransitionSignal, mayApproveSignal, requiresReviewReason, type ReviewAction } from "@/lib/signals/workflow";
 import { createSignalRevisionSnapshot } from "@/lib/signals/snapshot";
+import { sendWebPushForNotification } from "@/lib/push/server";
 
 type PriceValue = { toString(): string };
 interface TelegramSignalSource {
@@ -116,6 +117,7 @@ async function createSignalAudienceNotification(
   actorId: string,
   title: string,
   body: string,
+  category: "SIGNALS" | "SIGNAL_UPDATES",
 ) {
   const now = new Date();
   const recipients = signal.accessTier === "FREE"
@@ -130,15 +132,16 @@ async function createSignalAudienceNotification(
         },
         select: { id: true },
       });
-  if (!recipients.length) return;
+  if (!recipients.length) return null;
 
   const notification = await tx.notification.create({
-    data: { title, body, targetTier: signal.accessTier, signalId: signal.id, createdBy: actorId },
+    data: { title, body, category, targetTier: signal.accessTier, signalId: signal.id, createdBy: actorId },
   });
   await tx.notificationDelivery.createMany({
     data: recipients.map(({ id }) => ({ notificationId: notification.id, userId: id })),
     skipDuplicates: true,
   });
+  return notification.id;
 }
 
 async function buildChartSvgForSignal(params: {
@@ -318,7 +321,7 @@ export async function updateSignal(
   });
 
   const nextRevNum = (existing.revisions[0]?.revisionNum ?? 0) + 1;
-  const updated = await prisma.$transaction(async (tx) => {
+  const updateResult = await prisma.$transaction(async (tx) => {
     const claimed = await tx.signal.updateMany({ where: { id: signalId, status: existing.status }, data: { updatedAt: new Date() } });
     if (claimed.count !== 1) throw new Error("Signal changed while you were editing it. Reload and try again.");
     await tx.signalTarget.deleteMany({ where: { signalId } });
@@ -367,6 +370,7 @@ export async function updateSignal(
       },
     });
 
+    let notificationId: string | null = null;
     if (existing.status === "ACTIVE") {
       const now = new Date();
       const eligibleUsers = sig.accessTier === "FREE"
@@ -387,10 +391,12 @@ export async function updateSignal(
             title: `Signal updated: ${instrument.symbol} ${sig.direction}`,
             body: changeNote?.trim() || "The active setup has updated levels or analysis.",
             targetTier: sig.accessTier,
+            category: "SIGNAL_UPDATES",
             signalId: sig.id,
             createdBy: actorId,
           },
         });
+        notificationId = notification.id;
         await tx.notificationDelivery.createMany({
           data: eligibleUsers.map((user) => ({ notificationId: notification.id, userId: user.id })),
           skipDuplicates: true,
@@ -412,10 +418,13 @@ export async function updateSignal(
       ipAddress,
     });
 
-    return sig;
+    return { signal: sig, notificationId };
   });
 
+  const updated = updateResult.signal;
+
   if (existing.status === "ACTIVE") {
+    if (updateResult.notificationId) await sendWebPushForNotification(updateResult.notificationId);
     await sendTieredSignalMessage(
       { ...updated, market, instrument },
       { title: "signal update", statusLine: "Active setup updated", updateNote: changeNote?.trim() || "The active setup has changed." },
@@ -483,7 +492,7 @@ export async function publishSignal(
 
   const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
   const now = new Date();
-  const published = await prisma.$transaction(async (tx) => {
+  const publishResult = await prisma.$transaction(async (tx) => {
     const claimed = await tx.signal.updateMany({ where: { id: signalId, status: "APPROVED" }, data: { status: "ACTIVE", publishedAt: now } });
     if (claimed.count !== 1) throw new Error("Signal was already published or changed");
     const sig = await tx.signal.findUniqueOrThrow({
@@ -526,16 +535,19 @@ export async function publishSignal(
             },
             select: { id: true },
           });
+    let notificationId: string | null = null;
     if (eligibleUsers.length > 0) {
       const notif = await tx.notification.create({
         data: {
           title: `New ${sig.accessTier} Signal: ${signal.instrument.symbol} ${sig.direction}`,
           body: `${sig.entryType} setup on ${sig.timeframe} timeframe is now active.`,
           targetTier: sig.accessTier,
+          category: "SIGNALS",
           signalId: sig.id,
           createdBy: actorId,
         },
       });
+      notificationId = notif.id;
 
       await tx.notificationDelivery.createMany({
         data: eligibleUsers.map((u) => ({
@@ -555,9 +567,12 @@ export async function publishSignal(
       ipAddress,
     });
 
-    return sig;
+    return { signal: sig, notificationId };
   });
 
+  const published = publishResult.signal;
+
+  if (publishResult.notificationId) await sendWebPushForNotification(publishResult.notificationId);
   await postSignalToTelegram(signal.id, "PUBLISHED");
   await sendAdminTelegramAlert(`TRADElyx · Signal published\n${signal.instrument.symbol} · ${signal.market.code} · ${published.direction}\nAccess: ${published.accessTier}`);
   await sendTieredSignalMessage(
@@ -625,7 +640,7 @@ export async function completeSignal(
   const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
   const now = new Date();
 
-  const completed = await prisma.$transaction(async (tx) => {
+  const completionResult = await prisma.$transaction(async (tx) => {
     const claimed = await tx.signal.updateMany({
       where: { id: signalId, status: "ACTIVE" },
       data: {
@@ -657,12 +672,13 @@ export async function completeSignal(
       },
     });
 
-    await createSignalAudienceNotification(
+    const notificationId = await createSignalAudienceNotification(
       tx,
       sig,
       actorId,
       `Signal result: ${signal.instrument.symbol}`,
       `${outcome} · ${resultR >= 0 ? "+" : ""}${resultR.toFixed(2)}R`,
+      "SIGNAL_UPDATES",
     );
     await writeAuditInTransaction(tx, {
       actorId,
@@ -673,9 +689,12 @@ export async function completeSignal(
       ipAddress,
     });
 
-    return sig;
+    return { signal: sig, notificationId };
   });
 
+  const completed = completionResult.signal;
+
+  if (completionResult.notificationId) await sendWebPushForNotification(completionResult.notificationId);
   await postSignalToTelegram(signalId, "CLOSED");
   await sendAdminTelegramAlert(`TRADElyx · Signal closed\n${signal.instrument.symbol} · ${signal.direction}\nOutcome: ${outcome} · ${resultR >= 0 ? "+" : ""}${resultR.toFixed(2)}R`);
   const outcomeLabel = outcome === "STOP_LOSS" ? "Stop loss hit" : outcome === "MANUALLY_CLOSED" ? "Manually closed" : outcome === "BREAKEVEN" ? "Breakeven" : `${outcome} hit`;
@@ -715,7 +734,7 @@ export async function cancelSignal(
   const nextRevNum = (signal.revisions[0]?.revisionNum ?? 0) + 1;
   const now = new Date();
 
-  const cancelled = await prisma.$transaction(async (tx) => {
+  const cancellationResult = await prisma.$transaction(async (tx) => {
     const claimed = await tx.signal.updateMany({ where: { id: signalId, status: signal.status }, data: {
         status: "CANCELLED",
         cancelledAt: now,
@@ -735,13 +754,15 @@ export async function cancelSignal(
       },
     });
 
+    let notificationId: string | null = null;
     if (signal.status === "ACTIVE" && signal.publishedAt) {
-      await createSignalAudienceNotification(
+      notificationId = await createSignalAudienceNotification(
         tx,
         sig,
         actorId,
         `Signal cancelled: ${signal.instrument.symbol}`,
         cancelReason.trim(),
+        "SIGNAL_UPDATES",
       );
     }
     await writeAuditInTransaction(tx, {
@@ -753,11 +774,14 @@ export async function cancelSignal(
       ipAddress,
     });
 
-    return sig;
+    return { signal: sig, notificationId };
   });
+
+  const cancelled = cancellationResult.signal;
 
   await sendAdminTelegramAlert(`TRADElyx · Signal cancelled\n${signal.instrument.symbol} · ${signal.market.code} · ${signal.direction}`);
   if (signal.status === "ACTIVE" && signal.publishedAt) {
+    if (cancellationResult.notificationId) await sendWebPushForNotification(cancellationResult.notificationId);
     await postSignalToTelegram(signalId, "CANCELLED");
     await sendTieredSignalMessage(
       { ...cancelled, market: signal.market, instrument: signal.instrument },

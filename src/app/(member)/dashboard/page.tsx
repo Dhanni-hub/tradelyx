@@ -7,6 +7,7 @@ import { SignalCard } from "@/components/signals/SignalCard";
 import { NavIcon, type NavIconName } from "@/components/ui/NavIcon";
 import { EducationalRiskNote } from "@/components/ui/EducationalRiskNote";
 import { MemberWalkthrough } from "@/components/dashboard/MemberWalkthrough";
+import { WebPushSettings } from "@/components/dashboard/WebPushSettings";
 
 const marketLinks = [
   ["All", "/signals", "layers"],
@@ -100,6 +101,8 @@ export default async function DashboardPage({
           </div>
         )}
       </section>
+
+      <WebPushSettings compact />
 
       <p className="border-t border-white/10 pt-4 text-xs leading-relaxed text-[#AAB6C7]/80">Signals are educational market information, not financial advice. Always manage your own risk.</p>
     </div>

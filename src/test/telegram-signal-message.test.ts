@@ -33,7 +33,8 @@ describe("tiered Telegram signal delivery", () => {
     expect(text).toContain("Update: Target raised after review");
     expect(text).not.toContain("Advanced analysis");
     expect(text).not.toContain("R:R");
-    expect(text).toContain("Educational analysis, not financial advice.");
+    expect(text).not.toContain("Educational analysis, not financial advice.");
+    expect(text).toContain(messageInput.url);
   });
 
   it("includes the richer breakdown for the Pro audience", () => {

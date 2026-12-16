@@ -27,15 +27,15 @@ export function LandingSetupPreview() {
     formatSignalPrice(value, SAMPLE_SETUP.market, SAMPLE_SETUP.instrument, SAMPLE_SETUP.pipDecimal);
 
   return (
-    <GlassCard level={2} className="min-w-0 space-y-4 border border-white/10 p-4 sm:p-5">
+    <GlassCard level={2} className="landing-demo-card min-w-0 space-y-3 border border-white/10 p-3 sm:space-y-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#AAB6C7]">
               Example setup
             </span>
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-xs text-[#AAB6C7]">
-              Illustration
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-[#AAB6C7]">
+              Sample · not live
             </span>
           </div>
           <h2 className="mt-2 text-xl font-bold tracking-tight text-[#F4F6FA] sm:text-2xl">
@@ -48,11 +48,9 @@ export function LandingSetupPreview() {
         </span>
       </div>
 
-      <figure className="overflow-hidden rounded-xl border border-white/10 bg-[#0B0B0D] p-2">
-        <CandlestickSetupPreview input={SAMPLE_SETUP} />
-        <figcaption className="px-2 pb-1 text-xs leading-relaxed text-[#AAB6C7]">
-          Illustrative candlesticks and levels · Not live market data
-        </figcaption>
+      <figure aria-label="Illustrative EUR/USD signal setup, not live market data" className="overflow-hidden rounded-xl border border-white/10 bg-[#0B0B0D] p-2">
+        <div className="sm:hidden"><CandlestickSetupPreview input={SAMPLE_SETUP} compact /></div>
+        <div className="hidden sm:block"><CandlestickSetupPreview input={SAMPLE_SETUP} /></div>
       </figure>
 
       <div className="grid grid-cols-3 gap-2" aria-label="Example signal levels">

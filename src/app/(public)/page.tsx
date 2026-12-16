@@ -2,10 +2,13 @@ import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { AccessBadge, MarketBadge } from "@/components/ui/Badges";
 import { LandingSetupPreview } from "@/components/marketing/LandingSetupPreview";
+import { MarketShowcase } from "@/components/marketing/MarketShowcase";
+import { RevealOnView } from "@/components/marketing/RevealOnView";
+import { FeatureShowcase } from "@/components/marketing/FeatureShowcase";
+import { InteractivePricingComparison } from "@/components/plans/InteractivePricingComparison";
 import { getPublicProPricing } from "@/lib/plans/public-pricing";
-import { PlanPriceDisplay } from "@/components/plans/PlanPriceDisplay";
+import { formatNgn } from "@/lib/payments/paystack";
 import { createSeoMetadata } from "@/lib/seo/site";
 
 export const dynamic = "force-dynamic";
@@ -16,89 +19,10 @@ export const metadata: Metadata = {
   title: { absolute: homeTitle },
 };
 
-const MARKETS = [
-  {
-    code: "FOREX" as const,
-    title: "Forex",
-    subtitle: "Major & Cross Currency Pairs",
-    description:
-      "Structured setups across EUR/USD, GBP/USD, USD/JPY, XAU/USD and key liquidity sessions.",
-    pairs: ["EUR/USD", "GBP/USD", "USD/JPY", "XAU/USD"],
-  },
-  {
-    code: "CRYPTO" as const,
-    title: "Cryptocurrency",
-    subtitle: "High-Liquidity Digital Assets",
-    description:
-      "Clear entry zones, invalidation levels, and staged targets for major digital asset pairs.",
-    pairs: ["BTC/USDT", "ETH/USDT", "SOL/USDT", "BNB/USDT"],
-  },
-  {
-    code: "STOCKS" as const,
-    title: "Stocks",
-    subtitle: "Global Equities",
-    description:
-      "Swing and position setups on leading global technology and blue-chip equities.",
-    pairs: ["AAPL", "NVDA", "MSFT", "TSLA"],
-  },
-];
-
-const HOW_STEPS = [
-  {
-    step: "01",
-    title: "Analyst-Reviewed Setups",
-    description:
-      "Every signal is manually structured by our desk with explicit entry, stop-loss, and multi-target levels—never black-box bots.",
-  },
-  {
-    step: "02",
-    title: "Visual Risk/Reward Clarity",
-    description:
-      "Each setup includes a deterministic setup illustration showing exact price zones, risk-to-reward ratios, and full revision history.",
-  },
-  {
-    step: "03",
-    title: "Informed Execution",
-    description:
-      "Review the analysis, verify your own risk parameters, and execute on your preferred broker or exchange with full control.",
-  },
-];
-
-const BENEFITS = [
-  {
-    title: "Transparent History",
-    description:
-      "Every published signal—including stop-losses and cancelled setups—remains visible in the ledger.",
-  },
-  {
-    title: "Immutable Revisions",
-    description:
-      "Any material update to a live signal creates a timestamped revision record you can inspect.",
-  },
-  {
-    title: "NGN-Native Pro Access",
-    description:
-      "Simple one-time NGN payments via Paystack with no surprise recurring auto-debits.",
-  },
-  {
-    title: "Zero Signal Noise",
-    description:
-      "Clean Liquid Glass workspace focused on levels, invalidation, and timeframe context.",
-  },
-];
-
 const HOME_FAQS = [
   {
     q: "Does Tradelyx execute trades automatically for me?",
     a: "No. Tradelyx is an informational trading-signals platform, not a broker, exchange, or trading bot. You stay in complete control of your own account and execution.",
-  },
-  {
-    q: "Are the signal charts live market price feeds?",
-    a: "Setup diagrams use the levels recorded by the analyst. Signal detail pages can also load live candles from TradingView; feed availability and quote delays vary by instrument and exchange.",
-  },
-  {
-    q: "How does Pro membership billing work?",
-    a: "Pro is billed in NGN as a one-time payment through Paystack for a fixed duration. There are no automatic recurring charges.",
   },
   {
     q: "Will every signal be profitable?",
@@ -108,10 +32,6 @@ const HOME_FAQS = [
     q: "How are results tracked?",
     a: "Closed signals record the exit outcome and result in R-multiples. Wins and losses remain in the public history.",
   },
-  {
-    q: "How do I cancel Pro?",
-    a: "Pro is a one-time payment with no automatic renewal. Access ends when the purchased period expires.",
-  },
 ];
 
 export default async function HomePage() {
@@ -119,11 +39,11 @@ export default async function HomePage() {
   return (
     <div className="pb-12">
       {/* ── 1. HERO ──────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden pt-10 pb-20 sm:pt-16 sm:pb-28">
+      <section className="landing-hero relative overflow-hidden pt-8 pb-12 sm:pt-16 sm:pb-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
             {/* Left copy */}
-            <div className="space-y-7 text-center lg:col-span-6 lg:text-left">
+            <div className="space-y-5 text-center lg:col-span-6 lg:space-y-7 lg:text-left">
               <div className="inline-flex items-center gap-2 glass-l1 rounded-full px-4 py-1.5 text-xs font-medium text-[#AAB6C7]">
                 <span className="w-2 h-2 rounded-full bg-[#4A9EFF] animate-pulse" />
                 <span>Liquid Glass Financial Intelligence</span>
@@ -141,28 +61,20 @@ export default async function HomePage() {
                 risk zones, and revision history.
               </p>
 
-              <div className="flex flex-col items-center justify-center gap-4 pt-1 sm:flex-row lg:justify-start">
+              <div className="flex w-full items-center justify-center gap-3 pt-1 lg:justify-start">
                 <Link
                   href="/register"
-                  className="glass-btn glass-btn-primary px-7 py-3.5 text-sm sm:text-base rounded-2xl w-full sm:w-auto"
+                  className="start-free-cta glass-btn glass-btn-primary inline-flex min-h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-2xl px-3 py-3 text-sm font-bold sm:flex-none sm:px-7 sm:text-base"
                 >
-                  Create free account
+                  Start free
                 </Link>
                 <Link
-                  href="/how-it-works"
-                  className="glass-btn glass-btn-secondary px-7 py-3.5 text-sm sm:text-base rounded-2xl w-full sm:w-auto"
+                  href="/signals"
+                  className="glass-btn glass-btn-secondary inline-flex min-h-12 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-2xl px-3 py-3 text-sm font-semibold sm:flex-none sm:px-7 sm:text-base"
                 >
-                  See how it works
+                  View signals
                 </Link>
               </div>
-
-              <Link href="/trading-signals" className="inline-flex text-sm font-medium text-[#D6B46A] hover:text-[#F4F6FA]">
-                What to look for in a trading signals website <span aria-hidden="true" className="ml-1">→</span>
-              </Link>
-
-              <p className="text-xs text-[#AAB6C7]/80">
-                Free tier included · NGN Paystack Pro upgrades · No automated trading
-              </p>
             </div>
             <div className="mx-auto w-full max-w-xl lg:col-span-6">
               <LandingSetupPreview />
@@ -171,86 +83,33 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="py-16">
+      <section className="py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
-            <span className="text-xs font-semibold uppercase tracking-widest text-[#7B6EF6]">
-              Multi-Asset Coverage
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#F4F6FA]">
-              Three core markets. One unified interface.
-            </h2>
-            <p className="text-sm sm:text-base text-[#AAB6C7]">
-              Follow structured setups across currency pairs, digital assets, and
-              major global equities.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {MARKETS.map((m) => (
-              <GlassCard key={m.code} level={2} hover className="p-6 flex flex-col justify-between">
-                <div>
-                  <div className="mb-4">
-                    <MarketBadge market={m.code} />
-                  </div>
-                  <h3 className="text-xl font-bold text-[#F4F6FA] mb-1">
-                    {m.title}
-                  </h3>
-                  <p className="text-xs font-medium text-[#D6B46A] mb-3">
-                    {m.subtitle}
-                  </p>
-                  <p className="text-sm text-[#AAB6C7] leading-relaxed mb-5">
-                    {m.description}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-3 border-t border-white/8">
-                  {m.pairs.map((pair) => (
-                    <span
-                      key={pair}
-                      className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-lg bg-white/5 text-[#F4F6FA]"
-                    >
-                      {pair}
-                    </span>
-                  ))}
-                </div>
-              </GlassCard>
-            ))}
-          </div>
+          <RevealOnView><MarketShowcase /></RevealOnView>
         </div>
       </section>
 
       {/* ── 4. HOW SIGNALS WORK ──────────────────────────────────── */}
-      <section className="py-16">
+      <section className="py-10 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
+          <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12 space-y-3">
             <span className="text-xs font-semibold uppercase tracking-widest text-[#22D3EE]">
-              Workflow
+              Inside Tradelyx
             </span>
             <h2 className="text-2xl sm:text-3xl font-bold text-[#F4F6FA]">
               Built for clarity, not hype
             </h2>
+            <p className="text-sm sm:text-base text-[#AAB6C7]">A closer look at the tools behind each setup.</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {HOW_STEPS.map((s) => (
-              <GlassCard key={s.step} level={1} className="p-6 space-y-3">
-                <span className="inline-block text-2xl font-bold text-gradient-blue-violet tabular-nums">
-                  {s.step}
-                </span>
-                <h3 className="text-lg font-semibold text-[#F4F6FA]">
-                  {s.title}
-                </h3>
-                <p className="text-sm text-[#AAB6C7] leading-relaxed">
-                  {s.description}
-                </p>
-              </GlassCard>
-            ))}
-          </div>
+          <RevealOnView>
+            <FeatureShowcase />
+          </RevealOnView>
         </div>
       </section>
 
       {/* ── 5. FREE VS PRO COMPARISON ────────────────────────────── */}
-      <section className="py-16">
+      <section className="py-10 sm:py-16">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
             <span className="text-xs font-semibold uppercase tracking-widest text-[#D6B46A]">
@@ -265,121 +124,20 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Free */}
-            <GlassCard level={1} className="p-7 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-bold text-[#F4F6FA]">Free</h3>
-                  <AccessBadge tier="FREE" />
-                </div>
-                <p className="text-3xl font-bold text-[#F4F6FA] tabular-nums mb-2">
-                  ₦0
-                  <span className="text-sm font-normal text-[#AAB6C7]"> / forever</span>
-                </p>
-                <p className="text-sm text-[#AAB6C7] mb-6">
-                  Explore Tradelyx with curated Free signals and setup illustrations.
-                </p>
-                <ul className="space-y-3 text-sm text-[#F4F6FA] mb-8">
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-[#16A36A]">✓</span> Free Forex, Crypto &amp; Stock signals
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-[#16A36A]">✓</span> Setup chart illustrations &amp; PNG export
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-[#16A36A]">✓</span> Standard notifications &amp; history
-                  </li>
-                </ul>
-              </div>
-              <Link
-                href="/register"
-                className="glass-btn glass-btn-secondary w-full py-3 rounded-xl text-sm"
-              >
-                Create Free Account
-              </Link>
-            </GlassCard>
-
-            {/* Pro */}
-            <GlassCard
-              level={2}
-              className="relative isolate overflow-hidden p-7 flex flex-col justify-between border-[rgba(214,180,106,0.35)] shadow-[0_18px_70px_rgba(214,180,106,0.08)]"
-            >
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-7 top-0 h-px bg-[#D6B46A]/35" />
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-xl font-bold text-[#F4F6FA]">Pro</h3>
-                  <AccessBadge tier="PRO" />
-                </div>
-                {proPricing ? (
-                  <PlanPriceDisplay
-                    priceKobo={proPricing.priceKobo}
-                    originalPriceKobo={proPricing.originalPriceKobo}
-                    durationDays={proPricing.durationDays}
-                    compact
-                  />
-                ) : <p className="text-2xl font-bold text-[#F4F6FA]">See current pricing</p>}
-                <p className="text-sm text-[#AAB6C7] mb-6">
-                  {proPricing?.description ?? "Full access to published Pro features across supported markets."}
-                </p>
-                {proPricing?.benefits.length ? (
-                  <ul className="space-y-3 text-sm text-[#F4F6FA] mb-8">
-                    {proPricing.benefits.map((benefit) => (
-                      <li key={benefit} className="flex items-start gap-2.5">
-                        <span aria-hidden="true" className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[#D6B46A]/10 text-xs text-[#D6B46A]">✓</span>
-                        <span>{benefit}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                <ul className={`space-y-3 text-sm text-[#F4F6FA] mb-8 ${proPricing ? "hidden" : ""}`}>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-[#D6B46A]">★</span> Everything in Free
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-[#D6B46A]">★</span> Full Pro signals across all 3 markets
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-[#D6B46A]">★</span> Extended 30-day signal history
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-[#D6B46A]">★</span> Priority signal &amp; revision alerts
-                  </li>
-                </ul>
-              </div>
-              <Link
-                href="/pricing"
-                className="glass-btn glass-btn-gold w-full py-3 rounded-xl text-sm"
-              >
-                View Pro Plan Details
-              </Link>
-            </GlassCard>
-          </div>
+          <RevealOnView>
+            <InteractivePricingComparison pro={proPricing ? {
+              price: formatNgn(proPricing.priceKobo),
+              originalPrice: proPricing.originalPriceKobo !== null && proPricing.originalPriceKobo > proPricing.priceKobo ? formatNgn(proPricing.originalPriceKobo) : null,
+              durationDays: proPricing.durationDays,
+              description: proPricing.description,
+              benefits: proPricing.benefits,
+            } : null} />
+          </RevealOnView>
         </div>
       </section>
 
-      {/* ── 6. PLATFORM BENEFITS ─────────────────────────────────── */}
-      <section className="py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {BENEFITS.map((b) => (
-              <GlassCard key={b.title} level={1} className="p-5 space-y-2">
-                <h3 className="text-base font-semibold text-[#F4F6FA]">
-                  {b.title}
-                </h3>
-                <p className="text-sm text-[#AAB6C7] leading-relaxed">
-                  {b.description}
-                </p>
-              </GlassCard>
-            ))}
-          </div>
-        </div>
-      </section>
-
-
-
-      {/* ── 7. FAQ PREVIEW ───────────────────────────────────────── */}
-      <section className="py-16">
+      {/* ── 6. FAQ PREVIEW ───────────────────────────────────────── */}
+      <section className="py-10 sm:py-16">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
@@ -413,8 +171,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* ── 8. FINAL CTA ─────────────────────────────────────────── */}
-      <section className="py-16">
+      {/* ── 7. FINAL CTA ─────────────────────────────────────────── */}
+      <section className="py-10 sm:py-16">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <GlassCard
             level={2}

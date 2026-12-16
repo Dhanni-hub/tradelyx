@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPasswordResetUrl, sendPasswordResetEmail } from "@/lib/email/password-reset";
+import { SITE_ORIGIN } from "@/lib/seo/site";
 
 const mailMocks = vi.hoisted(() => {
   const transport = { sendMail: vi.fn(), close: vi.fn() };
@@ -35,7 +36,7 @@ afterEach(() => {
 describe("password reset email", () => {
   it("uses the canonical production origin instead of APP_URL or a Vercel host", () => {
     process.env.APP_URL = "https://preview-example.vercel.app";
-    expect(buildPasswordResetUrl("test-token")).toBe("https://tradelyx.com.ng/reset-password?token=test-token");
+    expect(buildPasswordResetUrl("test-token")).toBe(`${SITE_ORIGIN}/reset-password?token=test-token`);
   });
 
   it("sends branded HTML and plain text over the configured SMTP transport", async () => {

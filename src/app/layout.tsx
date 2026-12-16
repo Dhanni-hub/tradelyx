@@ -6,6 +6,7 @@ import { RouteScrollReset } from "@/components/ui/RouteScrollReset";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { SiteStructuredData } from "@/components/seo/StructuredData";
 import { SITE_ORIGIN } from "@/lib/seo/site";
+import { InitialLoadingExperience } from "@/components/marketing/InitialLoadingExperience";
 
 validateEnv();
 
@@ -58,7 +59,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body><ToastProvider><SiteStructuredData /><ServiceWorkerRegister /><RouteScrollReset />{children}</ToastProvider></body>
+      <body><ToastProvider><SiteStructuredData /><ServiceWorkerRegister /><RouteScrollReset /><InitialLoadingExperience />{children}</ToastProvider></body>
     </html>
   );
 }

@@ -100,6 +100,20 @@ enum TelegramPostStatus {
   FAILED
 }
 
+enum NotificationCategory {
+  SIGNALS
+  SIGNAL_UPDATES
+  MARKET_NEWS
+  ANNOUNCEMENTS
+}
+
+enum PushDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+  SUPPRESSED
+}
+
 // ─── Users & Auth ─────────────────────────────────────────────────────────────
 
 model User {
@@ -129,6 +143,9 @@ model User {
   subscriptions     Subscription[]
   payments          Payment[]
   notifications     NotificationDelivery[]
+  pushSubscriptions PushSubscription[]
+  pushDeliveries PushDelivery[]
+  notificationPreference NotificationPreference?
   auditLogs         AuditLog[]            @relation("AuditActor")
   passwordResets    PasswordReset[]
   referrer          User?     @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
@@ -439,12 +456,18 @@ model Notification {
   id          String    @id @default(cuid())
   title       String
   body        String    @db.Text
+  category    NotificationCategory @default(ANNOUNCEMENTS)
   targetTier  AccessTier? // null = all users
   signalId    String?
+  sourceName  String?
+  sourceUrl   String?
+  sourcePublishedAt DateTime?
+  isVerified  Boolean   @default(false)
   createdBy   String
   createdAt   DateTime  @default(now())
 
   deliveries  NotificationDelivery[]
+  pushDeliveries PushDelivery[]
 }
 
 model NotificationDelivery {
@@ -460,6 +483,60 @@ model NotificationDelivery {
   @@unique([notificationId, userId])
   @@index([userId])
   @@index([notificationId])
+}
+
+model NotificationPreference {
+  userId          String   @id
+  allEnabled      Boolean  @default(true)
+  signals         Boolean  @default(true)
+  signalUpdates   Boolean  @default(true)
+  marketNews      Boolean  @default(true)
+  announcements   Boolean  @default(true)
+  quietHoursStart String?  @db.VarChar(5)
+  quietHoursEnd   String?  @db.VarChar(5)
+  timeZone        String   @default("Africa/Lagos")
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PushSubscription {
+  id                  String   @id @default(cuid())
+  userId              String
+  endpointHash        String   @unique @db.VarChar(64)
+  endpointCiphertext  String   @db.Text
+  p256dhCiphertext    String   @db.Text
+  authCiphertext      String   @db.Text
+  expiresAt           DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries          PushDelivery[]
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PushDelivery {
+  id             String            @id @default(cuid())
+  userId         String
+  subscriptionId String?
+  notificationId String?
+  dedupeKey      String            @unique @db.VarChar(255)
+  status         PushDeliveryStatus @default(PENDING)
+  attempts       Int               @default(0)
+  sentAt         DateTime?
+  error          String?           @db.VarChar(500)
+  createdAt      DateTime          @default(now())
+
+  subscription   PushSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notification   Notification?     @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+
+  @@index([notificationId])
+  @@index([status, createdAt])
+  @@index([userId, status, createdAt])
 }
 
 // ─── Audit Logs ───────────────────────────────────────────────────────────────

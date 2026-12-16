@@ -31,6 +31,8 @@ Premium trading signals platform for Forex, Crypto and Stocks.
 
 ## Getting Started
 
+See [Browser Push and Smart Signal Paste setup](docs/web-push-and-smart-signal-paste.md) for VAPID configuration, the additive migration, device testing, sourced-market-news rules, and supported signal-paste labels.
+
 ### 1. Clone and install
 ```bash
 npm install
