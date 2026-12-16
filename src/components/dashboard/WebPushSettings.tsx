@@ -60,21 +60,31 @@ export function WebPushSettings({ compact = false }: { compact?: boolean }) {
       setRequiresHomeScreen(isIos && !isStandalone);
     });
 
-    void fetch("/api/push/preferences")
-      .then(async (response) => {
+    void (async () => {
+      try {
+        let response: Response | undefined;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          response = await fetch("/api/push/preferences", { cache: "no-store" });
+          if (response.status < 500 || attempt === 1) break;
+          await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        }
+        if (!response) throw new Error("Could not load notification settings.");
         const data = await response.json().catch(() => ({})) as {
           preferences?: Preferences;
           deviceCount?: number;
           supportedByServer?: boolean;
           publicKey?: string | null;
+          error?: string;
         };
-        if (!response.ok) throw new Error("Could not load push notification settings.");
+        if (!response.ok) throw new Error(data.error ?? "Could not load notification settings.");
         setPreferences({ ...DEFAULT_PREFERENCES, ...data.preferences });
         setDeviceCount(data.deviceCount ?? 0);
         setSupportedByServer(data.supportedByServer === true);
         setPublicKey(data.publicKey ?? null);
-      })
-      .catch(() => setMessage({ type: "error", text: "Could not load notification settings. Refresh and try again." }));
+      } catch {
+        setMessage({ type: "error", text: "Notification settings are temporarily unavailable. Please try again shortly." });
+      }
+    })();
 
     if (browserSupported) {
       void navigator.serviceWorker.ready

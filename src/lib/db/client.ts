@@ -15,9 +15,12 @@ function createPrismaClient(): PrismaClient {
   // instances. Neon’s pooled DATABASE_URL is intended for these queries.
   const adapter = new PrismaPg({
     connectionString,
-    max: process.env.NODE_ENV === "production" ? 5 : 2,
+    // Keep each serverless isolate's footprint small. Neon’s pooled endpoint
+    // handles concurrency across isolates; opening five local connections per
+    // isolate multiplies quickly during bursts and cold starts.
+    max: process.env.NODE_ENV === "production" ? 1 : 2,
     idleTimeoutMillis: 10_000,
-    connectionTimeoutMillis: 10_000,
+    connectionTimeoutMillis: process.env.NODE_ENV === "production" ? 8_000 : 10_000,
   });
   return new PrismaClient({
     adapter,

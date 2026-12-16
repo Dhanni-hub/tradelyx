@@ -25,36 +25,57 @@ const preferencesSchema = z.object({
   }
 });
 
+function databaseUnavailable() {
+  console.error("Push preference request failed during a database operation.");
+  return NextResponse.json(
+    { error: "Notification settings are temporarily unavailable. Please try again shortly." },
+    { status: 503, headers: { "Retry-After": "5", "Cache-Control": "no-store" } },
+  );
+}
+
 export async function GET() {
-  const user = await getApiUser();
-  if (!user) return NextResponse.json({ error: "Sign in to manage notifications." }, { status: 401 });
-  if (!checkRateLimit(`push-preferences:${user.id}`, 30, 60_000).allowed) return NextResponse.json({ error: "Please wait before checking notification settings again." }, { status: 429 });
-  const [preferences, deviceCount] = await Promise.all([
-    prisma.notificationPreference.findUnique({ where: { userId: user.id } }),
-    prisma.pushSubscription.count({ where: { userId: user.id } }),
-  ]);
-  return NextResponse.json({
-    preferences: preferences ?? DEFAULT_NOTIFICATION_PREFERENCES,
-    deviceCount,
-    supportedByServer: Boolean(getWebPushPublicKey()),
-    publicKey: getWebPushPublicKey(),
-  });
+  try {
+    const user = await getApiUser();
+    if (!user) return NextResponse.json({ error: "Sign in to manage notifications." }, { status: 401 });
+    if (!checkRateLimit(`push-preferences:${user.id}`, 30, 60_000).allowed) return NextResponse.json({ error: "Please wait before checking notification settings again." }, { status: 429 });
+    const accountSettings = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        notificationPreference: true,
+        _count: { select: { pushSubscriptions: true } },
+      },
+    });
+    if (!accountSettings) return NextResponse.json({ error: "Sign in to manage notifications." }, { status: 401 });
+    const publicKey = getWebPushPublicKey();
+    return NextResponse.json({
+      preferences: accountSettings.notificationPreference ?? DEFAULT_NOTIFICATION_PREFERENCES,
+      deviceCount: accountSettings._count.pushSubscriptions,
+      supportedByServer: Boolean(publicKey),
+      publicKey,
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return databaseUnavailable();
+  }
 }
 
 export async function PATCH(request: Request) {
-  const user = await getApiUser();
-  if (!user) return NextResponse.json({ error: "Sign in to manage notifications." }, { status: 401 });
-  if (!checkRateLimit(`push-preferences:${user.id}`, 20, 60_000).allowed) return NextResponse.json({ error: "Please wait before changing notification settings again." }, { status: 429 });
-  const body = await request.json().catch(() => null);
-  const parsed = preferencesSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid notification preferences." }, { status: 400 });
-  }
+  try {
+    const user = await getApiUser();
+    if (!user) return NextResponse.json({ error: "Sign in to manage notifications." }, { status: 401 });
+    if (!checkRateLimit(`push-preferences:${user.id}`, 20, 60_000).allowed) return NextResponse.json({ error: "Please wait before changing notification settings again." }, { status: 429 });
+    const body = await request.json().catch(() => null);
+    const parsed = preferencesSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid notification preferences." }, { status: 400 });
+    }
 
-  const preferences = await prisma.notificationPreference.upsert({
-    where: { userId: user.id },
-    create: { userId: user.id, ...parsed.data },
-    update: parsed.data,
-  });
-  return NextResponse.json({ preferences });
+    const preferences = await prisma.notificationPreference.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, ...parsed.data },
+      update: parsed.data,
+    });
+    return NextResponse.json({ preferences }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return databaseUnavailable();
+  }
 }

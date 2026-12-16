@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { prisma } from "@/lib/db/client";
 import { generateSecureToken } from "@/lib/auth/crypto";
 import { PERMISSIONS, type PermissionCode, type SessionUser } from "@/types";
@@ -52,7 +53,7 @@ export async function destroySession(): Promise<void> {
 }
 
 /** Get the current session user from the request context */
-export async function getSessionUser(): Promise<SessionUser | null> {
+export const getSessionUser = cache(async function getSessionUserImpl(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
@@ -87,7 +88,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     avatarUrl: session.user.avatarUrl,
     teamRole: session.user.teamRole,
   };
-}
+});
 
 /** Require authentication — redirects to /login if not authenticated */
 export async function requireAuth(): Promise<SessionUser> {

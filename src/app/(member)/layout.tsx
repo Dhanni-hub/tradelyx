@@ -15,7 +15,7 @@ export default async function MemberLayout({
 }) {
   const user = await requireAuth();
   const [isPro, unreadCount] = await Promise.all([
-    hasProAccess(user.id),
+    hasProAccess(user.id).catch(() => false),
     prisma.notificationDelivery.count({
       where: { userId: user.id, readAt: null },
     }).catch(() => 0),
