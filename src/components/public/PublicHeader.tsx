@@ -7,6 +7,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 
 const NAV_LINKS = [
   { href: "/trading-signals", label: "Trading Signals" },
+  { href: "/performance", label: "Performance" },
   { href: "/markets", label: "Markets" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/pricing", label: "Pricing" },

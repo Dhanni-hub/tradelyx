@@ -19,6 +19,7 @@ interface MemberShellProps {
 const DESKTOP_NAV = [
   { href: "/dashboard", label: "Overview", icon: "overview" },
   { href: "/signals", label: "Signals", icon: "signals" },
+  { href: "/performance", label: "Performance", icon: "chart" },
   { href: "/subscription", label: "Pro & Billing", icon: "plans" },
   { href: "/notifications", label: "Notifications", icon: "notifications" },
   { href: "/profile", label: "Profile", icon: "profile" },
@@ -131,6 +132,10 @@ export function MemberShell({
           </div>
 
           <div className="space-y-3 pt-4 border-t border-white/8">
+            <Link href="/" className="flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium text-[#AAB6C7] hover:text-[#F4F6FA] hover:bg-white/5 transition-colors">
+              <NavIcon name="globe" className="size-4" />
+              Go to website
+            </Link>
             <div className="px-2">
               <p className="text-xs font-semibold text-[#F4F6FA] truncate">
                 {user.name ?? "Member"}
@@ -153,6 +158,12 @@ export function MemberShell({
         <div className="glass-l2 rounded-2xl px-4 py-2.5 flex items-center justify-between">
           <BrandLogo size="sm" href="/dashboard" />
           <div className="flex items-center gap-2.5">
+            <Link href="/performance" aria-label="Performance" title="Performance" className="rounded-lg p-1.5 text-[#AAB6C7] hover:bg-white/5 hover:text-[#F4F6FA]">
+              <NavIcon name="chart" className="size-[18px]" />
+            </Link>
+            <Link href="/" aria-label="Go to website" title="Go to website" className="rounded-lg p-1.5 text-[#AAB6C7] hover:bg-white/5 hover:text-[#F4F6FA]">
+              <NavIcon name="globe" className="size-[18px]" />
+            </Link>
             <Link
               href="/notifications"
               className="relative p-1.5 text-[#AAB6C7] hover:text-[#F4F6FA]"

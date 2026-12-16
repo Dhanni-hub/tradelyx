@@ -18,7 +18,7 @@ export default async function MemberLayout({
     hasProAccess(user.id),
     prisma.notificationDelivery.count({
       where: { userId: user.id, readAt: null },
-    }),
+    }).catch(() => 0),
   ]);
 
   return (

@@ -9,6 +9,7 @@ import type { SessionUser } from "@/types";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Overview", icon: "overview", exact: true, permission: "signals.read" },
+  { href: "/performance", label: "Performance", icon: "chart", public: true },
   { href: "/admin/signals", label: "Signals", icon: "signals", permission: "signals.read" },
   { href: "/admin/review", label: "Review queue", permission: ["signals.review", "signals.approve", "signals.approve_own"], icon: "signals" },
   { href: "/admin/analysts", label: "Analysts", icon: "users", permission: "analysts.manage" },
@@ -43,7 +44,7 @@ export function AdminSidebar({ user, permissions = [] }: { user: SessionUser; pe
   }
 
   const visibleLinks = ADMIN_NAV.filter(
-    (item) => user.role === "SUPER_ADMIN" || (!item.superOnly && !!item.permission && (Array.isArray(item.permission) ? item.permission.some((code) => permissions.includes(code)) : permissions.includes(item.permission) || (item.permission === "signals.read" && permissions.includes("SIGNALS_READ"))))
+    (item) => item.public || user.role === "SUPER_ADMIN" || (!item.superOnly && !!item.permission && (Array.isArray(item.permission) ? item.permission.some((code) => permissions.includes(code)) : permissions.includes(item.permission) || (item.permission === "signals.read" && permissions.includes("SIGNALS_READ"))))
   );
 
   return (
@@ -86,6 +87,13 @@ export function AdminSidebar({ user, permissions = [] }: { user: SessionUser; pe
           </div>
 
           <div className="pt-4 border-t border-white/8 space-y-2">
+            <Link
+              href="/"
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-[#AAB6C7] hover:text-[#F4F6FA] hover:bg-white/5 transition-colors"
+            >
+              <NavIcon name="globe" className="size-4" />
+              Go to website
+            </Link>
             <Link
               href="/dashboard"
               className="block px-3.5 py-2 rounded-xl text-xs font-medium text-[#4A9EFF] hover:bg-white/5 transition-colors"
@@ -142,7 +150,8 @@ export function AdminSidebar({ user, permissions = [] }: { user: SessionUser; pe
               </Link>
             ))}
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
+              <Link href="/" onClick={() => setOpenForPath(null)} className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-[#AAB6C7]"><NavIcon name="globe" className="size-4" />Go to website</Link>
+              <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
                 <Link href="/dashboard" onClick={() => setOpenForPath(null)} className="glass-btn glass-btn-secondary inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs"><NavIcon name="home" className="size-4" />Member area</Link>
                 <button type="button" onClick={handleSignOut} className="glass-btn inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-[#D4A09A]"><NavIcon name="profile" className="size-4" />Sign out</button>
               </div>

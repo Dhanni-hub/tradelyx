@@ -11,21 +11,28 @@ import { StarterGuideLink } from "@/components/dashboard/StarterGuideLink";
 export default async function NotificationsPage() {
   const user = await requireAuth();
 
-  const deliveries = await prisma.notificationDelivery.findMany({
+  const inboxResult = await prisma.notificationDelivery.findMany({
     where: { userId: user.id },
     include: { notification: true },
     orderBy: { createdAt: "desc" },
     take: 50,
+  }).then((deliveries) => ({ deliveries, failed: false })).catch(() => {
+    console.error("Notification inbox could not be loaded.");
+    return { deliveries: [], failed: true };
   });
+  const deliveries = inboxResult.deliveries;
 
   // Mark unread notifications as read on page view
   const unreadIds = deliveries.filter((d) => !d.readAt).map((d) => d.id);
-  if (unreadIds.length > 0) {
-    await prisma.notificationDelivery.updateMany({
+  const readStateResult = unreadIds.length > 0
+    ? await prisma.notificationDelivery.updateMany({
       where: { id: { in: unreadIds } },
       data: { readAt: new Date() },
-    });
-  }
+    }).then(() => ({ failed: false })).catch(() => {
+      console.error("Notification read state could not be updated.");
+      return { failed: true };
+    })
+    : { failed: false };
 
   return (
     <div className="space-y-6">
@@ -40,7 +47,13 @@ export default async function NotificationsPage() {
 
       <div className="flex justify-end"><StarterGuideLink /></div>
 
-      {deliveries.length === 0 ? (
+      {inboxResult.failed || readStateResult.failed ? (
+        <GlassCard level={1} className="space-y-3 border border-white/10 p-6">
+          <h2 className="text-base font-semibold text-[#F4F6FA]">Notifications are temporarily unavailable</h2>
+          <p className="text-sm text-[#AAB6C7]">Your notifications are safe. Reload this page in a moment to try again.</p>
+          <a href="/notifications" className="inline-flex min-h-10 items-center rounded-xl border border-white/15 px-4 text-sm font-semibold text-[#F4F6FA] hover:bg-white/5">Reload notifications</a>
+        </GlassCard>
+      ) : deliveries.length === 0 ? (
         <GlassCard level={1}>
           <EmptyState
             icon={<NavIcon name="bell" className="size-8 text-[#8FC7B8]" />}
